@@ -11,7 +11,7 @@
 - `contracts/openapi.yaml` v0 borrador: auth (login/me), pacientes, episodios, errores ProblemDetail, paginación estándar. **Pendiente de revisión de B.**
 - `README.md` raíz con quickstart y mapa de la estructura.
 - Especificación fuente movida a `docs/espec_estructurada.txt` (con su script de extracción en `docs/herramientas/`).
-- **Verificado:** `docker compose config --quiet` pasa con `.env` de la raíz (`--env-file .env`); sintaxis de ambos YAML validada. El `up -d` real quedó pendiente porque el daemon Docker está caído en esta máquina al ejecutar la fase — levantarlo y comprobar `healthy` es el primer chequeo pendiente.
+- **Verificado:** `docker compose config --quiet` pasa con `.env` de la raíz (`--env-file .env`); sintaxis de ambos YAML validada. El usuario levantó el contenedor con sudo (`cardiocare-db` started, health: starting); **pendiente confirmar que quede `healthy`** — minutos después el puerto 5432 rechazaba conexiones, señal de que el contenedor se detuvo.
 
 ## Decisiones (rulings)
 
@@ -19,17 +19,27 @@
 2. **PostgreSQL 18-alpine** como imagen de la Fase 0: versión estable actual; si el equipo prefiere otra, cambiar `image:` en el compose y regenerar el volumen.
 3. **Seeds vía Flyway, no por `initdb.d`**: evita doble carga y mantiene el schema versionado en el backend. El montaje de seed en el compose quedó comentado a propósito.
 4. **El contrato v0 se entregó como borrador funcional**, no solo esqueleto: ahorra media sesión; B lo corrige por PR (regla: quien consume, revisa).
+5. **Maven Wrapper en lugar de SDKMAN/Maven host**: la instalación de SDKMAN falló (faltaba `zip`/`unzip` y fish no carga su init de bash); mvnw descarga el Maven exacto fijado en el repo, funciona en fish y sin sudo. Costo si está mal: ninguno estructural; cambiar a Maven host después es trivial.
 
 ## Entorno verificado (requisitos del stack)
 
 | Requisito | Estado en esta máquina | Acción |
 |---|---|---|
-| Docker (RNF-10) | Instalado (v29), requiere sudo hasta agregar el usuario al grupo `docker` | `sudo usermod -aG docker $USER` y reingresar sesión |
-| Java 25 LTS (objetivo del stack) | Solo Java 21 instalado | Instalar JDK 25 con SDKMAN (sin sudo), en paralelo al 21 del sistema |
-| Maven ≥ 3.6.3 (Fase 1) | No instalado | Instalar con SDKMAN; el proyecto llevará Maven Wrapper (`mvnw`) fijado por A |
+| Docker (RNF-10) | v29, funciona con sudo; `cardiocare-db` arrancó con el quickstart | Opcional: `sudo usermod -aG docker $USER` + reingresar sesión para dejar de usar sudo |
+| Java 25 LTS (objetivo del stack) | **Instalado** en `/usr/lib/jvm/java-25-openjdk` (25.0.5.1, vía apt); compilación `--release 25` probada (hola-mundo OK). El `java` por defecto del sistema sigue siendo 21 — no cambiarlo | Para el backend exportar `JAVA_HOME=/usr/lib/jvm/java-25-openjdk` (bash) / `set -x JAVA_HOME /usr/lib/jvm/java-25-openjdk` (fish) |
+| Maven ≥ 3.6.3 (Fase 1) | No instalado; SDKMAN descartado por ruling 5 | **No se necesita**: el backend llevará Maven Wrapper (`./mvnw`) que descarga el Maven fijado en el repo |
 | CPU/RAM/disco para Docker y K8s (F8) | 18 CPUs, 15 GB RAM, 331 GB libres | Sobra para Minikube/kind (necesitan ~2 CPU y ~4 GB) |
 
 Nota de versiones (verificado contra la documentación oficial): Spring Boot 4.x funciona desde Java 17 y es compatible hasta Java 27 — el Java 21 instalado SÍ corre Boot 4, pero el objetivo de aprendizaje del proyecto es Java 25 (anexo §18), la LTS recomendada por Spring Framework 7. Las versiones exactas (Boot 4.x actual y `java.version=25`) se fijan en el `pom.xml` al crear el esqueleto, con prueba de compilación antes de cerrar la Fase 0.
+
+### Pendiente de la BD (Fase 0)
+
+El contenedor arrancó con sudo, pero minutos después el puerto 5432 rechaza conexiones: el contenedor se detuvo. Diagnóstico (requiere sudo del usuario):
+
+```bash
+sudo docker compose -f infra/docker/docker-compose.yml --env-file .env ps -a
+sudo docker logs cardiocare-db --tail 30
+```
 
 ## Pendiente para cerrar la Fase 0
 

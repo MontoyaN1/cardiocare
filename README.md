@@ -3,6 +3,14 @@
 Gestión del cuidado postoperatorio cardiovascular, **solo con datos ficticios**.
 Angular 22 (Native Federation) · Spring Boot 4 / Java 25 · PostgreSQL + Flyway · FastAPI · Docker/K8s local.
 
+## Requisitos locales
+
+- **Docker** — con tu usuario tras `sudo usermod -aG docker $USER` + reingresar sesión; mientras tanto funciona con `sudo`.
+- **Java 25** — instalado en `/usr/lib/jvm/java-25-openjdk` (el `java` del sistema puede seguir siendo 21). Para compilar el backend:
+  - bash: `export JAVA_HOME=/usr/lib/jvm/java-25-openjdk`
+  - fish: `set -x JAVA_HOME /usr/lib/jvm/java-25-openjdk`
+- **Maven** — no se instala: el backend trae Maven Wrapper (`./mvnw`), que descarga el Maven fijado en el repo.
+
 - **Reglas del proyecto:** [AGENTS.md](AGENTS.md) — datos ficticios, contrato API-first, autorización en backend, IA aislada.
 - **Plan por fases y relevos:** [PLAN_MAESTRO.md](PLAN_MAESTRO.md).
 - **Contrato API (fuente de verdad):** [contracts/openapi.yaml](contracts/openapi.yaml) — v0 borrador, pendiente de revisión de B.
