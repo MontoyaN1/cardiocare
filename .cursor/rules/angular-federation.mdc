@@ -1,0 +1,16 @@
+---
+description: Convenciones Angular 22 y Native Federation para los microfrontends del Shell y los Remotes (Clinical, Care, Shifts, Admin).
+alwaysApply: false
+globs: ["frontend/**"]
+---
+# Frontend CardioCare — Angular 22 + Native Federation
+
+- Stack: Angular 22 (Signal Forms, OnPush por defecto, signals / resource). Federation con `@angular-architects/native-federation` 22.x (esbuild). NO usar el plugin webpack `@angular-architects/module-federation`: no aplica a Angular 22.
+- Arquitectura: Shell/Host (4200) + Remotes por dominio: clinical (4201), care (4202), shifts (4203), admin (4204). CardioCare AI es una ruta del shell o de clinical, no un quinto remote.
+- Componentes standalone, OnPush + signals. Formularios con Signal Forms. Tablas, modales, badges de estado y filtros como componentes reutilizables en `shared/` del shell.
+- Un remote no importa código de otro. Lo compartido vive en `shared` o se comunica por eventos/contratos explícitos; prohibido el estado global indiscriminado.
+- Dependencias compartidas de federation: Angular como singleton (una sola instancia de `@angular/core`); revisar la lista de `shared` al agregar una dependencia nueva.
+- Los datos llegan del contrato: consume tipos/servicios generados o derivados de `contracts/openapi.yaml`; mientras el endpoint no exista, usa fixtures con la misma forma. Nunca inventes endpoints ni campos fuera del contrato.
+- La UI oculta opciones por rol y permiso, pero la seguridad real vive en el backend: nunca filtres datos solo en el frontend.
+- Estados obligatorios en toda vista: carga, error, vacío. Sin datos clínicos en `console.log`.
+- Puertos fijos de desarrollo documentados en el README; las URLs de los remotes se configuran por entorno (necesario para el Ingress de la fase Kubernetes).

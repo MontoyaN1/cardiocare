@@ -1,0 +1,15 @@
+---
+description: Reglas del servicio CardioCare AI (Python/FastAPI): aislamiento, resumen determinista con fuentes, revisión humana. Aplica al servicio y a su proxy.
+alwaysApply: false
+globs: ["ai/**", "backend/**/ai/**"]
+---
+# CardioCare AI — FastAPI
+
+- Servicio independiente; el backend es su único cliente y intermediario. FastAPI NO tiene credenciales de PostgreSQL y no accede a la base: recibe del backend un contexto ya filtrado por permisos.
+- MVP sin LLM: resumen determinista por plantillas que solo reformatea los registros recibidos y cita la fuente de cada dato. Si un campo falta, la sección dice "sin información disponible". Prohibido inventar, completar huecos o "suavizar" datos.
+- La salida es un borrador estructurado marcado "generado por IA — pendiente de revisión humana". Nunca se persiste automáticamente como nota clínica. El profesional acepta, corrige o descarta.
+- Límites funcionales (del anexo §21.2): no diagnosticar, no prescribir, no modificar órdenes, no autorizar altas ni traslados, no recomendar tratamientos.
+- Registro de solicitudes: usuario solicitante, episodio, fecha, versión del servicio y resultado. No almacenar contexto sensible innecesario; jamás volcar contexto a logs.
+- Resiliencia: si el backend no puede contactar el servicio, las funciones principales del sistema siguen operando (timeout + fallback en el proxy).
+- Evaluación (§21.3): antes de dar la funcionalidad por útil, correr los casos ficticios del dataset y verificar fidelidad a los registros, omisiones, datos inventados, claridad y trazabilidad. La fluidez no es corrección.
+- IA-2 (opcional, posterior): LLM local vía Ollama reemplaza el generador manteniendo el mismo contrato de contexto y salida. Prohibido enviar datos a servicios externos o APIs en la nube.

@@ -1,0 +1,14 @@
+---
+description: Flujo API-first para cualquier cambio en contracts/openapi.yaml o en endpoints. Aplica a contratos y a código que exponga o consuma endpoints.
+alwaysApply: false
+globs: ["contracts/**"]
+---
+# Contrato API — fuente de verdad
+
+- `contracts/openapi.yaml` es el único artefacto compartido entre los dos carriles. Todo endpoint nace aquí, antes de existir en backend o frontend.
+- Cambio de contrato = PR pequeño que describe: qué endpoint, por qué, quién lo consume. Lo revisa el otro carril ("quien consume, revisa").
+- Versionado semántico en `info.version`: agregar campo/endpoint opcional = minor; quitar o cambiar forma = major y se coordina en la fase.
+- Al aprobarse un cambio: (1) actualizar fixtures del frontend con la nueva forma, (2) actualizar el ejemplo del endpoint en el contrato, (3) recién entonces implementar.
+- Prohibido: parchear el cliente o el backend por fuera del contrato para "salir del paso"; duplicar definiciones de endpoints en código sin reflejarlas en el contrato.
+- Formato de error uniforme para todos los endpoints (código, mensaje, detalle); documentarlo en el contrato, no negociarlo por endpoint.
+- Si el backend revela en implementación que el contrato está mal, se corrige EL CONTRATO primero (PR), luego el código.

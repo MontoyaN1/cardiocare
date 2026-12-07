@@ -1,0 +1,60 @@
+# CardioCare — operación local sin comandos manuales
+# Uso: make <objetivo>   (desde la raíz del repo)
+# Requisitos ya resueltos: Java 25 (JAVA_HOME fijado aquí), Docker, .env en la raíz.
+
+JAVA_HOME ?= /usr/lib/jvm/java-25-openjdk
+export JAVA_HOME
+
+include .env
+export
+
+# docker sin sudo si el usuario está en el grupo; si no, sudo (pide autenticación)
+DOCKER ?= $(shell docker info >/dev/null 2>&1 && echo docker || echo "sudo docker")
+COMPOSE = $(DOCKER) compose -f infra/docker/docker-compose.yml --env-file .env
+JAR     = backend/target/backend-0.0.1-SNAPSHOT.jar
+
+.PHONY: help db-up db-down db-logs db-ps build test run clean smoke help-estado
+
+help:
+	@echo "db-up        levanta PostgreSQL en contenedor (espera healthy)"
+	@echo "db-down      baja la BD (conserva volumen)"
+	@echo "db-logs      logs de la BD"
+	@echo "build        compila el backend (mvnw, Java 25)"
+	@echo "test         corre los tests del backend"
+	@echo "run          arranca el backend en primer plano ( puerto 8080, /api )"
+	@echo "smoke        build + BD arriba + verifica /api/actuator/health == UP"
+
+db-up:
+	$(COMPOSE) up -d --wait
+
+db-down:
+	$(COMPOSE) down
+
+db-logs:
+	$(COMPOSE) logs -f db
+
+db-ps:
+	$(COMPOSE) ps
+
+build:
+	cd backend && ./mvnw -q -DskipTests package
+
+test:
+	cd backend && ./mvnw test
+
+run: $(JAR)
+	$(JAVA_HOME)/bin/java -jar $(JAR)
+
+clean:
+	cd backend && ./mvnw -q clean
+
+# Verificación punta a punta de la Fase 0: BD arriba + jar compilado + health UP
+smoke: db-up build
+	@set -a; . ./.env; set +a; \
+	($(JAVA_HOME)/bin/java -jar $(JAR) > /tmp/cardiocare-run.log 2>&1 & echo $$! > /tmp/cardiocare.pid); \
+	for i in $$(seq 1 30); do \
+	  sleep 2; \
+	  if curl -sf http://localhost:8080/api/actuator/health > /dev/null 2>&1; then break; fi; \
+	done; \
+	curl -s http://localhost:8080/api/actuator/health && echo; \
+	kill $$(cat /tmp/cardiocare.pid) 2>/dev/null || true

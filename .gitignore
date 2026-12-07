@@ -1,0 +1,39 @@
+# Dependencias y artefactos de build
+node_modules/
+dist/
+build/
+target/
+.angular/
+coverage/
+*.class
+*.jar
+
+# Entornos y secretos — jamás commitear credenciales (regla dura 8)
+.env
+.env.*
+!.env.example
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Logs (regla dura 1: sin datos clínicos en logs; aquí solo evitamos commitearlos)
+*.log
+logs/
+
+# Python (servicio IA)
+__pycache__/
+.venv/
+*.pyc
+
+# Docker/K8s locales
+infra/docker/docker-compose.local.yml
+kubeconfig
+.kind/
+
+# Java
+.classpath
+.project
+.settings/

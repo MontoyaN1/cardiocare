@@ -1,0 +1,31 @@
+# CardioCare — Fase 0: PostgreSQL en contenedor (decisión del equipo).
+# El backend y el servicio IA se contenerizan en la Fase 7 (RNF-10): durante el
+# desarrollo corren en el host para depurar con recarga rápida (anexo §23).
+name: cardiocare
+
+services:
+  db:
+    image: postgres:18-alpine
+    container_name: cardiocare-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?copia .env.example a .env primero}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copia .env.example a .env primero}
+      POSTGRES_DB: ${POSTGRES_DB:?copia .env.example a .env primero}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # postgres:18+ guarda datos en /var/lib/postgresql con subdirectorio por
+      # versión mayor (18/docker); montar en .../data rompe el arranque.
+      - cardiocare-pgdata:/var/lib/postgresql
+      # Seeds ficticios: se cargan vía Flyway (backend), no por initdb.d, para
+      # evitar doble carga y mantener versionado el schema en el backend.
+      # - ../db/seed:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  cardiocare-pgdata:
