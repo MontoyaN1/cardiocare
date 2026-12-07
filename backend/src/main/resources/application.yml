@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: cardiocare-backend
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/cardiocare}
+    username: ${SPRING_DATASOURCE_USERNAME:cardiocare}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  jpa:
+    hibernate:
+      # El schema lo gobierna Flyway; JPA solo valida contra él (regla dura: la base es dueña de la integridad)
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc.time_zone: UTC
+
+server:
+  # El contrato (contracts/openapi.yaml) sirve todo bajo /api
+  servlet:
+    context-path: /api

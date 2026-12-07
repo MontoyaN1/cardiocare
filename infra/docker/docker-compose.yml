@@ -15,7 +15,9 @@ services:
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - cardiocare-pgdata:/var/lib/postgresql/data
+      # postgres:18+ guarda datos en /var/lib/postgresql con subdirectorio por
+      # versión mayor (18/docker); montar en .../data rompe el arranque.
+      - cardiocare-pgdata:/var/lib/postgresql
       # Seeds ficticios: se cargan vía Flyway (backend), no por initdb.d, para
       # evitar doble carga y mantener versionado el schema en el backend.
       # - ../db/seed:/docker-entrypoint-initdb.d:ro

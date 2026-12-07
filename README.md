@@ -32,9 +32,17 @@ Angular 22 (Native Federation) · Spring Boot 4 / Java 25 · PostgreSQL + Flyway
 ## Levantar la base de datos (Fase 0)
 
 ```bash
-cp .env.example .env          # ajusta credenciales; .env NUNCA se commitea
-docker compose -f infra/docker/docker-compose.yml --env-file .env up -d
-docker compose -f infra/docker/docker-compose.yml --env-file .env ps   # debe quedar healthy
+make db-up     # levanta PostgreSQL y espera healthy (usa .env; pide sudo solo si tu usuario aún no está en el grupo docker)
+make db-ps     # estado
+```
+
+## Operar el backend (Fase 0 completa)
+
+```bash
+make build     # compila el jar con Java 25 (mvnw; no necesitas Maven instalado)
+make test      # tests (el de contexto valida contra la BD real y aplica Flyway)
+make run       # arranca el backend: health en http://localhost:8080/api/actuator/health
+make smoke     # todo junto: db-up + build + health UP + detiene
 ```
 
 El backend y el servicio IA corren en el host durante el desarrollo (recarga rápida, anexo §23);
