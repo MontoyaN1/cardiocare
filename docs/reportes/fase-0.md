@@ -53,3 +53,9 @@ sudo docker logs cardiocare-db --tail 30
 - **Conjunto (única sesión de decisión, ~2 h):** recorrer estructura + contrato línea por línea y congelar.
 
 > Estado A: **completo** (estructura + BD + contrato v0 + esqueleto + seed + verificación E2E). Fase 0 queda abierta solo por la validación de B y la sesión conjunta.
+
+## Repo y ramas
+
+- Repo remoto: `github.com/MontoyaN1/cardiocare` (privado).
+- Modelo GitFlow ligero: `main` (estable, solo por PR) ← `development` (integración) ← `feature/fasesA|B`.
+- **PR #1 abierto:** `development → main` con toda la Fase 0; queda pendiente de aprobación y merge junto con la validación de B y la sesión conjunta de cierre de fase.

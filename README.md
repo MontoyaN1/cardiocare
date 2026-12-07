@@ -54,3 +54,12 @@ se contenerizan en la Fase 7 y pasan a Kubernetes local en la Fase 8.
 
 Persona **A** (backend/datos, titular de las fases pares desde F0) y Persona **B** (frontend/UX, titular de las impares).
 Reparto y reglas de relevo: [PLAN_MAESTRO.md §4.2](PLAN_MAESTRO.md).
+
+## Modelo de ramas (GitFlow ligero)
+
+| Rama | Contenido | Regla |
+|---|---|---|
+| `main` | Estado estable demostrable | Solo avanza por PR desde `development` (1 PR por fase cerrada) |
+| `development` | Integración de las fases | Las features se abren desde aquí y vuelven aquí |
+| `feature/fasesA` | Trabajo de la Persona A (backend/datos) | PR a `development`; revisa B cuando el cambio toca el contrato |
+| `feature/fasesB` | Trabajo de la Persona B (frontend/UX) | Se crea cuando B arranca; PR a `development`; revisa A |
