@@ -1,0 +1,27 @@
+# Reporte de Fase 0 — estructura del monorepo
+
+**Titular:** A (Juan Pablo) · **Fecha:** 2026-12-07 · **Alcance de esta ejecución:** creación de la estructura de carpetas (§4.1) + docker-compose base con PostgreSQL + contrato OpenAPI v0 borrador.
+
+## Hecho
+
+- Árbol de carpetas §4.1 completo (contracts, backend con Flyway, frontend/apps + libs/shared, ai, infra/{db/seed,docker,k8s}, docs, .github/workflows) con `.gitkeep` en carpetas vacías.
+- Repositorio git inicializado; commit inicial con la estructura.
+- `infra/docker/docker-compose.yml`: PostgreSQL 18 en contenedor con volumen persistente y healthcheck (decisión del equipo: DB contenerizada desde la Fase 0).
+- `.gitignore` (secretos fuera del repo) y `.env.example`.
+- `contracts/openapi.yaml` v0 borrador: auth (login/me), pacientes, episodios, errores ProblemDetail, paginación estándar. **Pendiente de revisión de B.**
+- `README.md` raíz con quickstart y mapa de la estructura.
+- Especificación fuente movida a `docs/espec_estructurada.txt` (con su script de extracción en `docs/herramientas/`).
+- **Verificado:** `docker compose config --quiet` pasa con `.env` de la raíz (`--env-file .env`); sintaxis de ambos YAML validada. El `up -d` real quedó pendiente porque el daemon Docker está caído en esta máquina al ejecutar la fase — levantarlo y comprobar `healthy` es el primer chequeo pendiente.
+
+## Decisiones (rulings)
+
+1. **Ejecución directa sin la maquinaria SDD completa** (worktree/briefs/RED-GREEN): la Fase 0 es andamiaje sin código testeable; se aplica verificación al cierre (YAML/compose/tree). Costo si está mal: nada estructural; la F1 sí entrará en flujo TDD.
+2. **PostgreSQL 18-alpine** como imagen de la Fase 0: versión estable actual; si el equipo prefiere otra, cambiar `image:` en el compose y regenerar el volumen.
+3. **Seeds vía Flyway, no por `initdb.d`**: evita doble carga y mantiene el schema versionado en el backend. El montaje de seed en el compose quedó comentado a propósito.
+4. **El contrato v0 se entregó como borrador funcional**, no solo esqueleto: ahorra media sesión; B lo corrige por PR (regla: quien consume, revisa).
+
+## Pendiente para cerrar la Fase 0
+
+- **A:** esqueleto Spring Boot 4 + Flyway + `/actuator/health`; borrador de seed v0 (2 pacientes, 3 episodios).
+- **B:** validar este árbol por PR y montar el workspace Angular 22 + Native Federation (shell + remote-clinical demo en 4200/4201).
+- **Conjunto (única sesión de decisión, ~2 h):** recorrer estructura + contrato línea por línea y congelar.

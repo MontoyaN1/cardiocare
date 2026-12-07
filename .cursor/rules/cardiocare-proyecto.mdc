@@ -1,0 +1,16 @@
+---
+description: Reglas núcleo de CardioCare: datos ficticios, contrato API-first, autorización en backend, límites de la IA. Siempre aplicar.
+alwaysApply: true
+---
+# CardioCare — reglas núcleo
+
+Prototipo educativo con **datos 100% ficticios**. Stack: Angular 22 + Native Federation · Spring Boot 4 / Java 25 · PostgreSQL + Flyway · FastAPI · Docker/K8s local. Plan por fases en `PLAN_MAESTRO.md`; convenciones completas en `AGENTS.md`.
+
+1. Nunca uses datos reales de pacientes (Fundación Cardiovascular u otra institución) en código, seeds, fixtures, capturas ni logs. No incluyas datos clínicos en logs, errores ni trazas.
+2. El prototipo no es un sistema de producción y no simula autoridad clínica real.
+3. API-first: todo endpoint nace en `contracts/openapi.yaml`; el cambio de contrato va en PR y lo revisa el otro carril ("quien consume, revisa"). Prohibido parchear cliente o backend por fuera del contrato.
+4. Autorización siempre en el backend (Spring Security + JWT). El frontend solo oculta opciones; nunca es la barrera de seguridad.
+5. El servicio IA (FastAPI) no accede a PostgreSQL ni recibe credenciales; el backend valida permisos y envía un contexto limitado.
+6. Salida de IA = borrador marcado "pendiente de revisión humana". No diagnostica, no prescribe, no autoriza altas y no inventa: si falta un dato, imprime "sin información disponible".
+7. La caída de IA no rompe las funciones principales: proxy con timeout y fallback.
+8. Secretos solo en `.env` fuera de git. Nada se publica en Internet; todo corre local.

@@ -3,14 +3,6 @@
 Gestión del cuidado postoperatorio cardiovascular, **solo con datos ficticios**.
 Angular 22 (Native Federation) · Spring Boot 4 / Java 25 · PostgreSQL + Flyway · FastAPI · Docker/K8s local.
 
-## Requisitos locales
-
-- **Docker** — con tu usuario tras `sudo usermod -aG docker $USER` + reingresar sesión; mientras tanto funciona con `sudo`.
-- **Java 25** — instalado en `/usr/lib/jvm/java-25-openjdk` (el `java` del sistema puede seguir siendo 21). Para compilar el backend:
-  - bash: `export JAVA_HOME=/usr/lib/jvm/java-25-openjdk`
-  - fish: `set -x JAVA_HOME /usr/lib/jvm/java-25-openjdk`
-- **Maven** — no se instala: el backend trae Maven Wrapper (`./mvnw`), que descarga el Maven fijado en el repo.
-
 - **Reglas del proyecto:** [AGENTS.md](AGENTS.md) — datos ficticios, contrato API-first, autorización en backend, IA aislada.
 - **Plan por fases y relevos:** [PLAN_MAESTRO.md](PLAN_MAESTRO.md).
 - **Contrato API (fuente de verdad):** [contracts/openapi.yaml](contracts/openapi.yaml) — v0 borrador, pendiente de revisión de B.
@@ -32,23 +24,13 @@ Angular 22 (Native Federation) · Spring Boot 4 / Java 25 · PostgreSQL + Flyway
 ## Levantar la base de datos (Fase 0)
 
 ```bash
-make db-up     # levanta PostgreSQL y espera healthy (usa .env; pide sudo solo si tu usuario aún no está en el grupo docker)
-make db-ps     # estado
-```
-
-## Operar el backend (Fase 0 completa)
-
-```bash
-make build     # compila el jar con Java 25 (mvnw; no necesitas Maven instalado)
-make test      # tests (el de contexto valida contra la BD real y aplica Flyway)
-make run       # arranca el backend: health en http://localhost:8080/api/actuator/health
-make smoke     # todo junto: db-up + build + health UP + detiene
+cp .env.example .env          # ajusta credenciales; .env NUNCA se commitea
+docker compose -f infra/docker/docker-compose.yml --env-file .env up -d
+docker compose -f infra/docker/docker-compose.yml --env-file .env ps   # debe quedar healthy
 ```
 
 El backend y el servicio IA corren en el host durante el desarrollo (recarga rápida, anexo §23);
 se contenerizan en la Fase 7 y pasan a Kubernetes local en la Fase 8.
-
-> Si `docker compose` pide permisos: `sudo usermod -aG docker $USER`, cierra sesión y vuelve a entrar.
 
 ## Equipo y relevos
 

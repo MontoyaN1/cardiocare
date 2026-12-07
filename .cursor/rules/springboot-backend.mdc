@@ -1,0 +1,16 @@
+---
+description: Convenciones del monolito modular Spring Boot 4 (Java 25): capas, módulos, Flyway, seguridad, auditoría.
+alwaysApply: false
+globs: ["backend/**"]
+---
+# Backend CardioCare — Spring Boot 4 + Java 25
+
+- Monolito modular: un paquete por módulo funcional (`com.cardiocare.auth`, `.patients`, `.episodes`, `.vitals`, `.tasks`, `.shifts`, `.handovers`, `.audit`, …) con capas controller / service / repository / entity / dto. Sin microservicios.
+- Frontera HTTP solo con DTOs; las entidades JPA nunca salen del módulo. Validación de entrada en los DTOs.
+- PostgreSQL se accede exclusivamente desde aquí (Spring Data JPA + Hibernate). La base es el único dueño de la integridad: FKs, restricciones, transacciones en operaciones multi-entidad.
+- Flyway: migraciones incrementales y versionadas; prohibido editar una ya aplicada. Seeds ficticios en `infra/db/seed/`.
+- Seguridad: Spring Security + JWT. Permisos por rol (RBAC) y, cuando aplique, por paciente/episodio/asignación. Cada endpoint declara sus permisos; la restricción visual del frontend no cuenta como seguridad.
+- Trazabilidad: operaciones clínicas relevantes registran usuario, fecha y hora en `audit_logs`; correcciones auditadas, sin borrados silenciosos de historial clínico confirmado.
+- Reglas que no se pueden romper: una administración de medicamento exige orden válida; las actividades PENDING sobreviven al cierre del turno; la entrega SBAR registra quién entrega, quién recibe y confirmación.
+- Al exponer un endpoint para la IA: construir el contexto mínimo autorizado, con timeout y fallback si FastAPI no responde (RNF-12).
+- Cada módulo cierra con su test mínimo (regla de negocio o flujo feliz, JUnit + Mockito + pruebas de integración). Pruebas manuales con archivos `.http`, no con la UI.

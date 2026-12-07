@@ -1,0 +1,557 @@
+Sistema de gestión de pacientes cardiacos, desde que salen de cirugía hasta que son remitidos a sus casas
+Documento de especificación funcional y técnica
+Tipo de proyecto: Prototipo web para la gestión del cuidado postoperatorio cardiovascular, con datos ficticios.
+Arquitectura: Microfrontends Angular con Module Federation, backend modular por capas y servicio de IA independiente.
+Tecnologías objetivo: Angular 22, TypeScript, Module Federation, Java 25, Spring Boot 4, PostgreSQL, Python, FastAPI, Docker y Kubernetes local.
+1. Descripción general del proyecto
+CardioCare es un módulo de software orientado a la gestión y seguimiento de pacientes adultos que se encuentran en recuperación hospitalaria después de una cirugía cardiovascular.
+El sistema permitirá centralizar la información de los pacientes, organizar las actividades del personal asistencial, registrar procedimientos de cuidado, consultar la evolución clínica y facilitar la continuidad de la atención durante los cambios de turno.
+Adicionalmente, contará con un componente de inteligencia artificial que ayudará a organizar y resumir la información clínica registrada, siempre bajo supervisión del personal médico.
+CardioCare no pretende reemplazar un sistema de información hospitalario completo ni tomar decisiones médicas autónomas. Su propósito es gestionar y facilitar los procesos relacionados con el cuidado postoperatorio.
+2. Objetivo general
+Desarrollar un sistema web para la gestión integral del seguimiento postoperatorio de pacientes cardiovasculares, mediante la centralización de información clínica, administración de actividades asistenciales, control de turnos y generación de resúmenes inteligentes que faciliten la continuidad del cuidado hospitalario.
+3. Arquitectura del sistema
+Se utilizará una arquitectura modular organizada por capas, en la que cada componente tendrá responsabilidades independientes y podrá ejecutarse mediante su propio proceso o contenedor.
+3.1. Componentes principales
+| Componente | Tecnología | Responsabilidad |
+| Frontend | Angular 22 + TypeScript + Module Federation | Interfaz web distribuida en un Shell/Host y microfrontends remotos. |
+| Backend | Java 25 + Spring Boot 4 | Monolito modular, API REST, reglas de negocio, seguridad y operaciones sobre la información. |
+| Base de datos | PostgreSQL | Almacenamiento persistente y relacional; acceso exclusivamente a través del backend. |
+| Inteligencia artificial | Python + FastAPI | Servicio independiente para resúmenes asistidos y organización contextual de registros autorizados. |
+| Infraestructura | Docker + Docker Compose; Kubernetes local posterior | Contenerización y ejecución local reproducible; orquestación local en una fase avanzada. |
+3.2. Organización arquitectónica
+Frontend: conjunto de aplicaciones Angular independientes integradas mediante Module Federation. Un Shell/Host proporciona navegación y composición; los Remotes agrupan funcionalidades por dominio y consumen la API REST del backend.
+Backend: monolito modular desarrollado con Spring Boot. Su código estará organizado por módulos funcionales y capas internas, evitando dividir innecesariamente la lógica en microservicios.
+Inteligencia artificial: servicio independiente y opcional, desarrollado con Python y FastAPI. Se comunicará con el backend mediante endpoints REST.
+Base de datos: PostgreSQL será el repositorio central de información. El acceso estará controlado por el backend.
+Flujo de comunicación
+El usuario interactúa con Angular.
+Angular envía solicitudes al backend.
+Spring Boot valida permisos y ejecuta la lógica de negocio.
+El backend consulta o modifica la información en PostgreSQL.
+Cuando se requiere asistencia de IA, el backend envía el contexto autorizado al servicio FastAPI.
+FastAPI procesa la información y devuelve un resultado estructurado.
+El backend entrega la respuesta al frontend.
+La inteligencia artificial no tendrá acceso directo e irrestricto a la base de datos.
+4. Organización del backend
+El backend seguirá una arquitectura por capas y estará organizado en módulos funcionales.
+4.1. Capas internas
+Controller: recibe las solicitudes HTTP y expone los endpoints.
+Service: contiene las reglas y la lógica de negocio.
+Repository: gestiona el acceso a la base de datos mediante Spring Data JPA.
+Entity: representa las entidades persistentes.
+DTO: define los objetos de entrada y salida de las API.
+Security: gestiona autenticación, autorización y control de acceso.
+Config: contiene configuraciones generales del sistema.
+4.2. Módulos funcionales
+com.cardiocare
+│
+├── auth
+├── users
+├── roles
+├── staff
+├── patients
+├── procedures
+├── episodes
+├── departments
+├── shifts
+├── assignments
+├── medicalorders
+├── careplans
+├── tasks
+├── vitals
+├── medications
+├── clinicalnotes
+├── handovers
+├── discharge
+├── audit
+├── security
+├── config
+└── shared
+Cada módulo tendrá sus propias entidades, controladores, servicios y repositorios cuando corresponda.
+5. Organización del frontend
+El frontend se desarrollará con Angular y TypeScript, utilizando una estructura modular basada en funcionalidades.
+src/app/
+│
+├── core/
+│   ├── auth/
+│   ├── guards/
+│   ├── interceptors/
+│   └── services/
+│
+├── shared/
+│   ├── components/
+│   ├── models/
+│   └── pipes/
+│
+├── features/
+│   ├── dashboard/
+│   ├── patients/
+│   ├── episodes/
+│   ├── clinical-monitoring/
+│   ├── medications/
+│   ├── tasks/
+│   ├── shifts/
+│   ├── handovers/
+│   ├── discharge/
+│   ├── administration/
+│   └── cardiocare-ai/
+│
+└── app.routes.ts
+Se utilizarán componentes reutilizables para formularios, tablas, ventanas modales, indicadores, filtros y registros históricos.
+El sistema contará con navegación y funcionalidades condicionadas por los permisos del usuario autenticado.
+6. Vistas principales del sistema
+Se establecen 12 vistas principales. No todas estarán disponibles para todos los usuarios.
+| N.º | Vista | Funcionalidad |
+| 1 | Inicio de sesión | Autenticación y acceso al sistema. |
+| 2 | Dashboard | Resumen de actividades, pacientes y alertas. |
+| 3 | Gestión de pacientes | Consultar, registrar y buscar pacientes. |
+| 4 | Detalle del paciente | Información general, cirugía, antecedentes y episodios. |
+| 5 | Seguimiento clínico | Registrar signos vitales, observaciones y evolución. |
+| 6 | Medicamentos y órdenes | Consultar órdenes y registrar administraciones. |
+| 7 | Gestión de actividades | Consultar y actualizar tareas asistenciales. |
+| 8 | Gestión de turnos | Administrar horarios y asignaciones del personal. |
+| 9 | Entrega de turno | Registrar novedades y transferir pendientes. |
+| 10 | Alta hospitalaria | Gestionar la documentación del egreso autorizado. |
+| 11 | CardioCare AI | Consultar resúmenes y contexto clínico asistido. |
+| 12 | Administración | Usuarios, roles, permisos y auditoría. |
+6.1. Control de acceso por roles
+Se implementará RBAC (Role-Based Access Control), que permite controlar el acceso según el rol y los permisos asignados.
+| Rol | Accesos principales |
+| Administrador | Usuarios, roles, permisos y auditoría. |
+| Jefe de enfermería | Pacientes, personal, turnos y actividades. |
+| Enfermero | Seguimiento clínico, medicamentos, actividades y entrega de turno. |
+| Auxiliar de enfermería | Actividades asignadas y registros de cuidados autorizados. |
+| Médico | Historia clínica, órdenes, evolución y autorizaciones. |
+| Cirujano cardiovascular | Información quirúrgica y seguimiento postoperatorio. |
+| Fisioterapeuta | Actividades y evolución de rehabilitación. |
+| Nutricionista | Plan nutricional y seguimiento alimentario. |
+Los permisos también podrán restringirse por paciente, episodio o asignación asistencial.
+La seguridad se validará tanto en Angular como en Spring Boot. La restricción visual del frontend nunca sustituirá la autorización del backend.
+7. Módulos funcionales
+7.1. Gestión de pacientes
+Permite registrar y consultar los datos básicos de los pacientes, su información de identificación y sus antecedentes disponibles.
+7.2. Episodios postoperatorios
+Representa el periodo de atención hospitalaria posterior a una intervención cardiovascular. Permite registrar el procedimiento, fecha de ingreso, ubicación, equipo responsable y estado del episodio.
+Un paciente podrá tener varios episodios a lo largo del tiempo.
+7.3. Seguimiento clínico
+Permite registrar y consultar:
+Presión arterial.
+Frecuencia cardíaca.
+Frecuencia respiratoria.
+Saturación de oxígeno.
+Temperatura.
+Dolor y observaciones clínicas.
+Evolución y notas profesionales.
+7.4. Medicamentos y órdenes médicas
+Permite registrar las órdenes emitidas por profesionales autorizados y documentar la administración de medicamentos.
+Cada administración deberá relacionarse con su orden correspondiente y conservar el responsable, fecha, hora y resultado del registro.
+7.5. Gestión de actividades
+Organiza las actividades asistenciales asignadas al personal durante cada turno.
+Estados permitidos:
+PENDING.
+IN_PROGRESS.
+COMPLETED.
+OVERDUE.
+NOT_PERFORMED.
+CANCELLED.
+Las actividades pendientes no desaparecerán al finalizar un turno. Deberán permanecer disponibles para su seguimiento y entrega al equipo entrante.
+7.6. Entrega de turno
+Facilita la transferencia de información entre equipos asistenciales.
+Se utilizará como referencia el modelo SBAR:
+Situation: situación actual.
+Background: antecedentes relevantes.
+Assessment: valoración documentada.
+Recommendation: recomendaciones y pendientes.
+El sistema conservará quién entrega, quién recibe, fecha, hora y confirmación de recepción.
+7.7. Alta hospitalaria
+Permite registrar el egreso cuando exista autorización del profesional correspondiente.
+Podrá incluir:
+Fecha y responsable de autorización.
+Resumen del episodio.
+Conciliación de medicamentos.
+Instrucciones de cuidado.
+Recomendaciones y controles posteriores.
+Documentación entregada al paciente.
+8. Módulo de inteligencia artificial
+Se propone implementar un servicio independiente denominado CardioCare AI, desarrollado con Python y FastAPI.
+Su objetivo será apoyar la consulta y organización de la información clínica, sin reemplazar las decisiones del personal asistencial.
+8.1. Funcionalidades propuestas
+1. Asistente de contexto clínico
+Genera resúmenes a partir de los registros existentes de un paciente:
+Información general del episodio.
+Evolución clínica documentada.
+Órdenes activas.
+Actividades realizadas.
+Actividades pendientes.
+Observaciones relevantes.
+Las respuestas deberán estar fundamentadas en registros existentes y mostrar referencias a sus fuentes.
+2. Detección de variaciones en signos vitales
+Identifica valores o tendencias que requieran revisión profesional, utilizando reglas y umbrales previamente definidos y validados por personal clínico.
+3. Asistente de entrega de turno
+Prepara un borrador estructurado de entrega de turno con información documentada y actividades pendientes.
+8.2. Restricciones de inteligencia artificial
+No podrá diagnosticar enfermedades.
+No podrá prescribir medicamentos.
+No podrá modificar órdenes médicas.
+No podrá autorizar altas o traslados.
+No podrá inventar información clínica.
+Sus resultados deberán ser revisados por un profesional autorizado.
+Para el MVP se priorizará el asistente de contexto clínico. Las demás funcionalidades podrán incorporarse posteriormente.
+9. Diseño de base de datos SQL
+Se utilizará PostgreSQL como motor relacional.
+La base de datos estará organizada en entidades relacionadas mediante claves primarias y foráneas, aplicando integridad referencial.
+9.1. Tablas principales
+| Tabla | Propósito |
+| users | Usuarios del sistema. |
+| roles | Roles disponibles. |
+| permissions | Permisos funcionales. |
+| user_roles | Relación entre usuarios y roles. |
+| role_permissions | Permisos asociados a roles. |
+| staff_profiles | Información del personal asistencial. |
+| departments | Departamentos y áreas hospitalarias. |
+| shifts | Turnos de trabajo. |
+| shift_assignments | Asignaciones de personal a turnos. |
+| patients | Información de pacientes. |
+| surgical_procedures | Procedimientos quirúrgicos. |
+| care_episodes | Episodios de atención postoperatoria. |
+| patient_locations | Ubicación del paciente. |
+| medical_orders | Órdenes médicas. |
+| care_plans | Planes de cuidado. |
+| tasks | Actividades asistenciales. |
+| task_assignments | Asignación de actividades. |
+| vital_sign_records | Registros de signos vitales. |
+| medications | Catálogo de medicamentos. |
+| medication_administrations | Registro de administración. |
+| clinical_notes | Notas y evolución clínica. |
+| nutrition_records | Registros nutricionales. |
+| shift_handovers | Entregas de turno. |
+| discharge_records | Registros de alta hospitalaria. |
+| audit_logs | Historial de acciones del sistema. |
+9.2. Relaciones principales
+Un paciente puede tener múltiples episodios de atención.
+Un episodio pertenece a un paciente.
+Un episodio puede relacionarse con uno o varios procedimientos.
+Un episodio puede tener múltiples órdenes médicas.
+Un episodio puede tener múltiples actividades.
+Una actividad puede tener uno o varios responsables según la política institucional.
+Un episodio puede tener múltiples registros de signos vitales y notas clínicas.
+Una administración de medicamento debe estar relacionada con una orden válida.
+Un turno puede tener varios profesionales asignados.
+Un episodio puede tener múltiples entregas de turno.
+Un episodio puede tener un registro de alta al cerrarse.
+9.3. Ejemplo de estructura SQL
+El siguiente código representa una estructura inicial de las entidades principales. Deberá complementarse con las demás tablas, restricciones, índices y relaciones durante la implementación.
+CREATE TABLE patients (
+id BIGSERIAL PRIMARY KEY,
+document_type VARCHAR(20) NOT NULL,
+document_number VARCHAR(30) NOT NULL UNIQUE,
+first_name VARCHAR(100) NOT NULL,
+last_name VARCHAR(100) NOT NULL,
+birth_date DATE,
+sex VARCHAR(20),
+created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE care_episodes (
+id BIGSERIAL PRIMARY KEY,
+patient_id BIGINT NOT NULL REFERENCES patients(id),
+admission_date TIMESTAMP NOT NULL,
+discharge_date TIMESTAMP,
+status VARCHAR(30) NOT NULL,
+department_id BIGINT,
+created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE medical_orders (
+id BIGSERIAL PRIMARY KEY,
+episode_id BIGINT NOT NULL REFERENCES care_episodes(id),
+professional_id BIGINT NOT NULL REFERENCES users(id),
+description TEXT NOT NULL,
+order_date TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+status VARCHAR(30) NOT NULL
+);
+CREATE TABLE tasks (
+id BIGSERIAL PRIMARY KEY,
+episode_id BIGINT NOT NULL REFERENCES care_episodes(id),
+medical_order_id BIGINT REFERENCES medical_orders(id),
+title VARCHAR(150) NOT NULL,
+description TEXT,
+status VARCHAR(30) NOT NULL DEFAULT 'PENDING',
+due_date TIMESTAMP,
+created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE vital_sign_records (
+id BIGSERIAL PRIMARY KEY,
+episode_id BIGINT NOT NULL REFERENCES care_episodes(id),
+professional_id BIGINT NOT NULL REFERENCES users(id),
+systolic_pressure NUMERIC(6,2),
+diastolic_pressure NUMERIC(6,2),
+heart_rate NUMERIC(6,2),
+respiratory_rate NUMERIC(6,2),
+oxygen_saturation NUMERIC(5,2),
+temperature NUMERIC(4,2),
+recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE clinical_notes (
+id BIGSERIAL PRIMARY KEY,
+episode_id BIGINT NOT NULL REFERENCES care_episodes(id),
+professional_id BIGINT NOT NULL REFERENCES users(id),
+content TEXT NOT NULL,
+created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE shift_handovers (
+id BIGSERIAL PRIMARY KEY,
+episode_id BIGINT NOT NULL REFERENCES care_episodes(id),
+delivered_by BIGINT NOT NULL REFERENCES users(id),
+received_by BIGINT REFERENCES users(id),
+situation TEXT,
+background TEXT,
+assessment TEXT,
+recommendation TEXT,
+delivered_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+received_at TIMESTAMP
+);
+CREATE TABLE discharge_records (
+id BIGSERIAL PRIMARY KEY,
+episode_id BIGINT NOT NULL UNIQUE REFERENCES care_episodes(id),
+authorized_by BIGINT NOT NULL REFERENCES users(id),
+discharge_date TIMESTAMP NOT NULL,
+instructions TEXT,
+follow_up TEXT
+);
+CREATE TABLE audit_logs (
+id BIGSERIAL PRIMARY KEY,
+user_id BIGINT REFERENCES users(id),
+action VARCHAR(100) NOT NULL,
+entity_name VARCHAR(100) NOT NULL,
+entity_id BIGINT,
+created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+Consideraciones de implementación SQL:
+Las tablas deberán incorporar restricciones de integridad y validaciones.
+Se crearán índices para búsquedas frecuentes por paciente, episodio, fecha y estado.
+Los registros clínicos confirmados deberán conservar su trazabilidad.
+Las correcciones deberán quedar auditadas; no se permitirá modificar silenciosamente el historial.
+Se utilizarán transacciones para operaciones que involucren varias entidades.
+Los campos de información personal y clínica deberán protegerse mediante controles de acceso.
+10. Requerimientos funcionales
+| Código | Requerimiento |
+| RF-01 | El sistema permitirá iniciar y cerrar sesión de forma segura. |
+| RF-02 | Permitirá administrar usuarios, roles y permisos. |
+| RF-03 | Permitirá registrar, consultar y buscar pacientes. |
+| RF-04 | Permitirá crear y gestionar episodios postoperatorios. |
+| RF-05 | Permitirá registrar procedimientos quirúrgicos relacionados con los episodios. |
+| RF-06 | Permitirá asignar profesionales y pacientes según las responsabilidades establecidas. |
+| RF-07 | Permitirá administrar turnos y asignaciones de personal. |
+| RF-08 | Permitirá crear y gestionar órdenes médicas por profesionales autorizados. |
+| RF-09 | Permitirá registrar signos vitales y evolución clínica. |
+| RF-10 | Permitirá documentar la administración de medicamentos. |
+| RF-11 | Permitirá asignar, consultar y actualizar actividades asistenciales. |
+| RF-12 | Permitirá identificar actividades pendientes y vencidas. |
+| RF-13 | Permitirá registrar entregas y recepciones de turno. |
+| RF-14 | Permitirá consultar el historial clínico del episodio. |
+| RF-15 | Permitirá gestionar la documentación del alta hospitalaria autorizada. |
+| RF-16 | Permitirá consultar resúmenes generados por CardioCare AI. |
+| RF-17 | Permitirá consultar el historial de acciones mediante auditoría. |
+| RF-18 | Permitirá filtrar información según paciente, episodio, profesional, fecha y estado. |
+11. Requerimientos no funcionales
+| Código | Requerimiento |
+| RNF-01 | Seguridad: autenticación y autorización mediante Spring Security. |
+| RNF-02 | Protección de datos: acceso restringido a la información clínica según rol y asignación. |
+| RNF-03 | Disponibilidad: los componentes deberán poder ejecutarse de manera independiente. |
+| RNF-04 | Rendimiento: las consultas y operaciones habituales deberán responder en tiempos adecuados. |
+| RNF-05 | Escalabilidad: la infraestructura deberá permitir aumentar las réplicas de los componentes cuando sea necesario. |
+| RNF-06 | Mantenibilidad: código organizado por módulos, capas y responsabilidades. |
+| RNF-07 | Integridad: la base de datos deberá mantener relaciones y restricciones consistentes. |
+| RNF-08 | Trazabilidad: las operaciones clínicas relevantes deberán conservar usuario, fecha y hora. |
+| RNF-09 | Interoperabilidad: comunicación entre componentes mediante API REST y formatos JSON. |
+| RNF-10 | Portabilidad: los componentes deberán poder ejecutarse mediante contenedores Docker. |
+| RNF-11 | Despliegue: Kubernetes permitirá administrar despliegues, servicios, configuraciones y réplicas. |
+| RNF-12 | Resiliencia: la indisponibilidad del servicio de IA no deberá impedir el funcionamiento de las funciones principales. |
+| RNF-13 | Usabilidad: interfaz adaptable a diferentes tamaños de pantalla y perfiles profesionales. |
+| RNF-14 | Privacidad: los datos utilizados en las pruebas y demostraciones serán ficticios. |
+12. Infraestructura y despliegue
+Se utilizará Docker para empaquetar cada componente y Kubernetes para gestionar su ejecución.
+12.1. Contenedores propuestos
+cardiocare-frontend: aplicación Angular.
+cardiocare-backend: aplicación Spring Boot.
+cardiocare-ai: servicio Python/FastAPI.
+cardiocare-database: PostgreSQL, si se ejecuta en contenedor con almacenamiento persistente.
+12.2. Kubernetes
+Se configurarán los siguientes recursos según las necesidades del proyecto:
+Deployments para frontend, backend y servicio de IA.
+Services para la comunicación entre componentes.
+ConfigMaps para configuraciones no sensibles.
+Secrets para credenciales y claves.
+Ingress para exponer la aplicación.
+Readiness y liveness probes.
+Volúmenes persistentes y estrategia de respaldo para PostgreSQL cuando se aloje en el clúster.
+Para el entorno de desarrollo se podrá utilizar Minikube o Kind.
+13. Seguridad y protección de información
+El sistema deberá considerar las disposiciones colombianas relacionadas con el manejo de información clínica y datos personales, especialmente:
+Resolución 1995 de 1999: manejo de la historia clínica.
+Ley 1581 de 2012: protección de datos personales.
+Resolución 3100 de 2019: condiciones de habilitación de servicios de salud, en lo que resulte aplicable.
+La implementación deberá contemplar controles de acceso, confidencialidad, auditoría, conservación de registros y protección de información sensible.
+El prototipo se desarrollará exclusivamente con datos ficticios. Su utilización con información clínica real requeriría una evaluación adicional de seguridad, privacidad, cumplimiento normativo y validación institucional.
+14. Flujo principal de demostración
+Para demostrar el funcionamiento completo del proyecto se implementará el siguiente escenario:
+El administrador registra usuarios, roles y turnos.
+Se registra un paciente ficticio y su procedimiento cardiovascular.
+Se crea el episodio de atención postoperatoria.
+El personal asistencial consulta los pacientes y actividades asignadas.
+Se registran signos vitales, evolución y administración de medicamentos previamente ordenados.
+CardioCare AI genera un resumen del contexto clínico a partir de la información disponible.
+El profesional realiza la entrega de turno y transfiere las actividades pendientes.
+El médico autorizado registra la decisión de alta.
+El sistema documenta el egreso y cierra el episodio.
+15. Alcance inicial del MVP
+La primera versión deberá concentrarse en implementar un flujo funcional completo, evitando desarrollar todos los módulos con el mismo nivel de profundidad.
+Funcionalidades prioritarias:
+Autenticación y permisos.
+Gestión de pacientes.
+Episodios postoperatorios.
+Seguimiento clínico.
+Órdenes y administración de medicamentos.
+Gestión de actividades.
+Turnos y asignaciones.
+Entrega de turno.
+Registro de alta.
+Auditoría.
+Asistente de contexto clínico con IA.
+Despliegue mediante Docker y Kubernetes.
+Las funcionalidades avanzadas de detección de anomalías y optimización de actividades podrán incorporarse en versiones posteriores.
+16. Resultado esperado
+Al finalizar el desarrollo se espera contar con un prototipo funcional de CardioCare que demuestre la capacidad de diseñar y construir una solución tecnológica organizada, segura y escalable, integrando desarrollo frontend, backend, bases de datos relacionales, inteligencia artificial y despliegue mediante contenedores.
+El resultado deberá permitir demostrar un flujo completo de gestión postoperatoria cardiovascular, desde el ingreso del paciente hasta el cierre de su episodio hospitalario, incluyendo la participación de diferentes perfiles profesionales y la continuidad de la información entre turnos.
+ANEXO DE ARQUITECTURA Y PLAN DE IMPLEMENTACIÓN
+CardioCare — versión revisada con Module Federation e IA
+Propósito del anexo. Este anexo complementa la especificación funcional original y precisa la arquitectura frontend, el stack objetivo, el alcance del MVP, las condiciones de ejecución local y las salvaguardas para IA. En caso de diferencias sobre la arquitectura frontend, prevalece esta definición.
+[Heading 1] 17. Arquitectura frontend con Module Federation
+Module Federation será un requisito arquitectónico desde el inicio, no una mejora posterior. El frontend se dividirá en una aplicación Shell/Host y microfrontends remotos (Remotes), agrupados por dominios funcionales. Cada Remote tendrá configuración, compilación y servidor de desarrollo propios, y podrá evolucionar independientemente.
+[Heading 2] 17.1. Shell / Host
+• Gestionar la estructura visual general, navegación, menú y rutas principales.
+• Resolver la carga de los microfrontends remotos y presentar una experiencia integrada.
+• Mantener responsabilidades transversales del frontend, como configuración de entorno y puntos de entrada de autenticación.
+• No absorber la lógica de negocio específica de cada dominio clínico.
+[Heading 2] 17.2. Microfrontends propuestos
+|  |  |
+| Aplicación | Responsabilidades principales |
+| CardioCare Shell (Host) | Composición, navegación, autenticación de frontend y carga de Remotes. |
+| Remote Clinical | Pacientes, episodios postoperatorios, procedimientos, signos vitales y evolución clínica. |
+| Remote Care | Planes de cuidado, órdenes, medicamentos, administración y actividades asistenciales. |
+| Remote Shifts | Turnos, asignaciones, pendientes y entrega de turno mediante SBAR. |
+| Remote Admin | Usuarios, roles, permisos, departamentos, configuración y auditoría administrativa. |
+| CardioCare AI | Interfaz para solicitar y revisar resúmenes asistidos; consume el backend, no accede directamente a datos. |
+CardioCare AI será una funcionalidad de interfaz que puede vivir como una ruta del Shell o del Remote Clinical, según el diseño final. El servicio Python/FastAPI es un componente backend independiente; no debe confundirse con un microfrontend.
+[Heading 2] 17.3. Conceptos de Federation que se implementarán
+• Host y Remote: responsabilidades y ciclo de carga.
+• Exposes y configuración de Remotes: publicación y consumo de rutas o componentes.
+• Shared dependencies: compartir Angular y dependencias compatibles, evitando duplicaciones innecesarias.
+• Versionado y singleton: definir compatibilidad y dependencias que deban compartir una única instancia.
+• Carga dinámica: resolver ubicaciones de Remotes en tiempo de ejecución.
+• Enrutamiento y navegación entre microfrontends.
+• Comunicación entre Remotes mediante contratos explícitos, eventos o servicios acotados, evitando compartir estado global indiscriminadamente.
+• Compilación, pruebas y despliegue independientes por aplicación.
+[Heading 2] 17.4. Herramienta y compatibilidad
+Se propone evaluar @angular-architects/module-federation para la integración con Angular. La configuración concreta (Webpack u otra integración soportada) se decidirá después de comprobar compatibilidad real entre Angular, el builder y la versión del plugin. Las versiones se fijarán en el repositorio y no se asumirán compatibles sin una prueba mínima.
+[Heading 1] 18. Stack tecnológico objetivo
+| Área | Tecnología objetivo | Uso |
+| Frontend | Angular 22 + TypeScript | Aplicaciones web. |
+| Microfrontends | Module Federation + integración compatible con Angular | Shell/Host y Remotes independientes. |
+| Backend | Java 25 + Spring Boot 4 | API REST, reglas de negocio y seguridad. |
+| Seguridad | Spring Security + JWT | Autenticación y autorización por roles y permisos. |
+| Persistencia | Spring Data JPA + Hibernate | Acceso a PostgreSQL. |
+| Base de datos | PostgreSQL + Flyway | Persistencia relacional y migraciones versionadas. |
+| Servicio IA | Python + FastAPI | Procesamiento contextual y generación de borradores. |
+| Pruebas | JUnit, Mockito y herramientas compatibles con Angular | Pruebas unitarias, integración y componentes. |
+| Contenedores | Docker + Docker Compose | Entorno local reproducible. |
+| CI | GitHub Actions | Compilación, pruebas y validaciones automatizadas. |
+| Orquestación | Kubernetes local (Minikube o kind) | Etapa posterior: Deployments, Services, ConfigMaps, Secrets e Ingress. |
+Las versiones indicadas son objetivos de aprendizaje y deberán verificarse contra las versiones disponibles y compatibles al iniciar la implementación. Si alguna combinación no es compatible, se documentará la decisión y se elegirá una combinación soportada sin ocultar el cambio.
+[Heading 1] 19. Comunicación entre componentes
+– El usuario interactúa con el Shell y el Remote correspondiente.
+– El microfrontend envía solicitudes HTTP al backend Spring Boot.
+– Spring Boot autentica al usuario, verifica permisos y aplica las reglas de negocio.
+– Spring Boot consulta o modifica PostgreSQL mediante repositorios y transacciones.
+– Cuando se solicita IA, Spring Boot obtiene únicamente los datos autorizados y necesarios.
+– Spring Boot envía un contexto limitado y validado al servicio FastAPI.
+– FastAPI devuelve una respuesta estructurada con referencias a los registros fuente disponibles.
+– Spring Boot registra la solicitud y entrega el resultado al frontend para revisión humana.
+El servicio de IA no tendrá credenciales ni acceso directo e irrestricto a PostgreSQL. El backend actuará como intermediario y aplicará autorización antes de proporcionar contexto.
+[Heading 1] 20. Alcance recomendado del MVP
+El documento funcional original contempla doce vistas y numerosos módulos. Para mantener un alcance realizable, el MVP debe demostrar un flujo vertical completo y no implementar todas las funcionalidades con la misma profundidad.
+| Prioridad | Funcionalidades |
+| Imprescindible | Shell + Remotes mediante Module Federation; autenticación; roles y permisos; pacientes ficticios; episodios postoperatorios; registro de signos vitales; actividades; entrega SBAR; auditoría básica. |
+| MVP ampliado | Órdenes médicas ficticias, registro de administración de medicamentos según orden de prueba, paneles por rol y asistente de contexto clínico con IA. |
+| Posterior | Alta hospitalaria, reportes avanzados, detección de tendencias basada en reglas validadas, optimización de actividades y mejoras de escalabilidad. |
+El alta hospitalaria y cualquier flujo que represente una decisión clínica deben tratarse como funcionalidades demostrativas con datos ficticios y reglas definidas para el prototipo. No se simulará autoridad clínica real.
+[Heading 1] 21. Servicio de inteligencia artificial: CardioCare AI
+CardioCare AI será un servicio independiente en Python/FastAPI. Para el MVP se priorizará un asistente que organice información ya registrada y genere un borrador de resumen del episodio postoperatorio para revisión por un profesional.
+[Heading 2] 21.1. Flujo del asistente de contexto
+– Un usuario autenticado y autorizado selecciona un paciente y episodio ficticios.
+– El backend verifica que el usuario tenga permiso para consultar ese episodio.
+– El backend construye un contexto mínimo con evolución registrada, órdenes activas, actividades realizadas y pendientes, y observaciones disponibles.
+– El backend envía el contexto al servicio FastAPI.
+– El servicio genera un borrador estructurado y devuelve referencias identificables a los registros fuente recibidos.
+– El backend registra la solicitud y presenta el resultado como contenido generado por IA pendiente de revisión.
+– El profesional acepta, corrige o descarta el borrador. No se incorpora automáticamente como nota clínica confirmada.
+[Heading 2] 21.2. Reglas y restricciones
+• No diagnosticar, prescribir, recomendar tratamientos ni modificar órdenes médicas.
+• No autorizar altas, traslados ni procedimientos.
+• No inventar datos faltantes; indicar expresamente cuando la información no está disponible.
+• Mostrar las fuentes de cada dato resumido cuando sea posible.
+• Marcar claramente el contenido generado por IA y requerir revisión humana.
+• Registrar usuario solicitante, fecha, episodio consultado, versión del servicio y resultado, evitando almacenar contexto sensible innecesario.
+• La indisponibilidad de IA no debe interrumpir las funciones principales del prototipo.
+[Heading 2] 21.3. Evaluación de calidad
+Antes de considerar útil el asistente, se preparará un conjunto de casos ficticios revisados por personas con conocimiento del dominio. Se evaluará fidelidad a los registros, omisiones, datos inventados, claridad, trazabilidad y consistencia del formato. La salida no se considerará correcta solo por ser fluida.
+[Heading 1] 22. Seguridad, privacidad y datos de prueba
+El prototipo se desarrollará y demostrará exclusivamente con datos ficticios. No se utilizarán nombres, documentos, historias clínicas, signos vitales ni otros datos de pacientes reales de la Fundación Cardiovascular o de cualquier institución.
+• Aplicar mínimo privilegio y autorización en backend para cada operación y recurso.
+• Registrar accesos y modificaciones relevantes mediante auditoría.
+• Evitar incluir datos clínicos en logs técnicos, mensajes de error o trazas.
+• Guardar secretos fuera del repositorio y utilizar variables de entorno o mecanismos equivalentes.
+• No enviar información clínica identificable a modelos o servicios externos.
+• Usar datos ficticios para pruebas, capturas, demostraciones y repositorios públicos.
+• Antes de cualquier piloto institucional, solicitar aprobación formal y revisión de seguridad, privacidad, aspectos legales y gobierno clínico.
+La referencia a normas colombianas incluida en la especificación original es un punto de partida para revisión, no una certificación de cumplimiento. El prototipo no debe utilizarse para atención real ni integrarse a procesos asistenciales sin autorización institucional y evaluación especializada.
+[Heading 1] 23. Desarrollo y despliegue local
+El desarrollo, las pruebas y la demostración inicial se realizarán en el equipo local. No se requiere comprar un dominio ni contratar un servidor público.
+| Componente | Dirección local ilustrativa |
+| Shell / Host | http://localhost:4200 |
+| Remote Clinical | http://localhost:4201 |
+| Remote Care | http://localhost:4202 |
+| Remote Shifts | http://localhost:4203 |
+| Remote Admin | http://localhost:4204 |
+| Backend Spring Boot | http://localhost:8080 |
+| Servicio IA FastAPI | http://localhost:8000 |
+| PostgreSQL | localhost:5432 |
+Los puertos son ilustrativos. Durante el aprendizaje inicial, los servidores Angular y FastAPI podrán ejecutarse directamente en el equipo para facilitar depuración. Docker Compose podrá levantar PostgreSQL, backend y servicio IA. Posteriormente se construirán imágenes para los microfrontends y se integrarán al entorno local.
+Kubernetes se abordará en una fase posterior con Minikube o kind. El objetivo será practicar Deployments, Services, ConfigMaps, Secrets, probes e Ingress en local, sin publicar el sistema en Internet.
+[Heading 1] 24. Plan de implementación revisado
+| Etapa | Resultado verificable |
+| 0. Preparación | Repositorio, versiones compatibles, convenciones, decisiones de arquitectura y datos ficticios. |
+| 1. Prueba Module Federation | Shell y Remote Clinical funcionando en puertos diferentes; carga de un componente remoto. |
+| 2. Microfrontends | Clinical, Care, Shifts y Admin integrados; rutas y dependencias compartidas documentadas. |
+| 3. Backend | Spring Boot, PostgreSQL, JPA, Flyway y API inicial con pruebas. |
+| 4. Seguridad | JWT, roles, permisos y validación de acceso en backend. |
+| 5. Flujo clínico MVP | Pacientes ficticios, episodios, signos vitales, actividades y entrega SBAR. |
+| 6. IA | FastAPI integrado a través del backend; resumen asistido con fuentes y revisión humana. |
+| 7. Calidad | Pruebas unitarias, integración, frontend y flujo completo. |
+| 8. Docker y CI | Ejecución local reproducible y validaciones automatizadas con GitHub Actions. |
+| 9. Kubernetes local | Despliegue de prueba en Minikube o kind, documentado. |
+[Heading 1] 25. Criterios de aceptación del prototipo
+• El Shell carga los cuatro Remotes mediante Module Federation.
+• Los Remotes se ejecutan en servidores locales separados y se pueden modificar y probar individualmente.
+• La autenticación y los permisos se validan en el backend.
+• Un usuario autorizado puede consultar un paciente y episodio de prueba.
+• Se pueden registrar signos vitales y actividades ficticias con trazabilidad.
+• Se puede preparar y registrar una entrega de turno SBAR.
+• El asistente genera un borrador de resumen con referencias a datos fuente y lo marca como pendiente de revisión.
+• La aplicación principal sigue funcionando si el servicio de IA no está disponible.
+• Todo el flujo se puede ejecutar localmente siguiendo el README.
+• No se utilizan datos clínicos reales ni se presenta el prototipo como sistema listo para producción.
+[Heading 1] 26. Validación del contexto institucional
+Si CardioCare se desarrolla como prueba tecnológica orientada a la Fundación Cardiovascular, el equipo deberá confirmar con el responsable institucional el problema concreto, los usuarios, los flujos reales, el alcance esperado y los criterios de aceptación. Este documento representa una propuesta técnica inicial y no implica que la Fundación haya aprobado el diseño, los procesos o el uso de la solución.
+[Heading 1] 27. Resultado esperado
+Al finalizar el prototipo se espera contar con una aplicación local de gestión postoperatoria cardiovascular, con microfrontends Angular mediante Module Federation, backend modular Java/Spring Boot, PostgreSQL y un servicio independiente de IA en Python/FastAPI. La solución permitirá demostrar integración entre componentes, seguridad basada en roles, trazabilidad, gestión de actividades y asistencia para organizar información ficticia, manteniendo revisión humana y sin tomar decisiones clínicas autónomas.
