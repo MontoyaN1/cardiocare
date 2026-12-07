@@ -32,6 +32,8 @@ docker compose -f infra/docker/docker-compose.yml --env-file .env ps   # debe qu
 El backend y el servicio IA corren en el host durante el desarrollo (recarga rápida, anexo §23);
 se contenerizan en la Fase 7 y pasan a Kubernetes local en la Fase 8.
 
+> Si `docker compose` pide permisos: `sudo usermod -aG docker $USER`, cierra sesión y vuelve a entrar.
+
 ## Equipo y relevos
 
 Persona **A** (backend/datos, titular de las fases pares desde F0) y Persona **B** (frontend/UX, titular de las impares).

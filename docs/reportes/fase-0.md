@@ -20,6 +20,17 @@
 3. **Seeds vía Flyway, no por `initdb.d`**: evita doble carga y mantiene el schema versionado en el backend. El montaje de seed en el compose quedó comentado a propósito.
 4. **El contrato v0 se entregó como borrador funcional**, no solo esqueleto: ahorra media sesión; B lo corrige por PR (regla: quien consume, revisa).
 
+## Entorno verificado (requisitos del stack)
+
+| Requisito | Estado en esta máquina | Acción |
+|---|---|---|
+| Docker (RNF-10) | Instalado (v29), requiere sudo hasta agregar el usuario al grupo `docker` | `sudo usermod -aG docker $USER` y reingresar sesión |
+| Java 25 LTS (objetivo del stack) | Solo Java 21 instalado | Instalar JDK 25 con SDKMAN (sin sudo), en paralelo al 21 del sistema |
+| Maven ≥ 3.6.3 (Fase 1) | No instalado | Instalar con SDKMAN; el proyecto llevará Maven Wrapper (`mvnw`) fijado por A |
+| CPU/RAM/disco para Docker y K8s (F8) | 18 CPUs, 15 GB RAM, 331 GB libres | Sobra para Minikube/kind (necesitan ~2 CPU y ~4 GB) |
+
+Nota de versiones (verificado contra la documentación oficial): Spring Boot 4.x funciona desde Java 17 y es compatible hasta Java 27 — el Java 21 instalado SÍ corre Boot 4, pero el objetivo de aprendizaje del proyecto es Java 25 (anexo §18), la LTS recomendada por Spring Framework 7. Las versiones exactas (Boot 4.x actual y `java.version=25`) se fijan en el `pom.xml` al crear el esqueleto, con prueba de compilación antes de cerrar la Fase 0.
+
 ## Pendiente para cerrar la Fase 0
 
 - **A:** esqueleto Spring Boot 4 + Flyway + `/actuator/health`; borrador de seed v0 (2 pacientes, 3 episodios).
