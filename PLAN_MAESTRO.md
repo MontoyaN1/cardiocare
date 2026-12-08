@@ -105,7 +105,7 @@ Cada fase tiene **un titular** (dueño del entregable) y **un relevo** (apoyo ba
 
 > Cada fase termina con un **entregable verificable**: algo que se puede demostrar ejecutando comandos del README. Si el proyecto se detuviera al final de cualquier fase, queda algo coherente y funcional.
 
-### Fase 0 — Preparación, estructura de carpetas y contrato API (2 semanas)
+### Fase 0 — Preparación, estructura de carpetas y contrato API (2 semanas) ✅ COMPLETADA
 - **Objetivo:** estructura de carpetas del monorepo creada y el contrato v0 escrito a cuatro manos.
 - **Titular A** (crea el árbol §4.1, esqueleto backend, docker-compose); **relevo B** (valida el árbol y monta el workspace Angular dentro de él).
 - **Entregable verificable:** estructura de carpetas completa según §4.1; `docker compose up` levanta PostgreSQL; shell Angular sirve "hello world" con Federation; `contracts/openapi.yaml` v0 (auth + pacientes + episodios) revisado y aprobado por ambos.
@@ -123,7 +123,7 @@ Cada fase tiene **un titular** (dueño del entregable) y **un relevo** (apoyo ba
 - **Integración:** B conecta el login UI al endpoint real de A (media sesión). El resto: B usa mock de auth.
 - **Riesgos:** shared dependencies de Angular mal declaradas (doble instancia de `@angular/core`) → checklist de singleton en la configuración federation; sesión larga de debugging compartida solo si ambos están bloqueados.
 
-### Fase 2 — Dominio clínico núcleo: pacientes y episodios (3 semanas)
+### Fase 2 — Dominio clínico núcleo: pacientes y episodios (3 semanas) 🚧 EN CURSO
 - **Objetivo:** primer ciclo completo contrato → backend → UI.
 - **Titular A** (entidades, endpoints, migraciones, auditoría); **relevo B** (vistas Clinical, primero con fixtures).
 - **Entregable verificable:** desde la UI, un usuario autorizado ve la lista de pacientes ficticios, abre el detalle con su episodio, y crea un episodio nuevo; los datos vienen de PostgreSQL.
