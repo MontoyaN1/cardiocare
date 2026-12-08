@@ -159,7 +159,7 @@ Cada fase tiene **un titular** (dueño del entregable) y **un relevo** (apoyo ba
 - **Integración (la ceremonia mayor):** 1–2 sesiones conjuntas de depuración punta a punta. Es la fase con más contacto deliberado: se planificó así a propósito.
 - **Riesgos:** la deuda acumulada de 4 fases estalla aquí → mantener una lista viva de "bugs conocidos" desde la F2; recortar alcance antes que estirar la fase.
 
-### Fase 6 — CardioCare AI (IA-1, sin LLM) (2,5 semanas)
+### Fase 6 — CardioCare AI (IA-1, sin LLM) (2,5 semanas) 🚧 EN CURSO
 - **Objetivo:** asistente de contexto clínico determinista, con fuentes y revisión humana.
 - **Titular A** (servicio FastAPI, proxy, registro de solicitudes IA); **relevo B** (UI CardioCare AI).
 - **Entregable verificable:** un profesional autorizado pide el resumen de un episodio; recibe un borrador estructurado donde cada dato cita su registro fuente; puede aceptar/corregir/descartar; si el servicio IA está caído, el resto de la app funciona igual (RNF-12).

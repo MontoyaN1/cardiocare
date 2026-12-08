@@ -11,7 +11,7 @@ info:
       quitar forma existente = major (se coordina en fase).
     - Errores uniformes con ProblemDetail (RFC 7807 / formato nativo de Spring Boot 4).
     - Datos 100% ficticios; la autorización se valida en el backend, nunca en el cliente.
-  version: 0.3.0
+  version: 0.4.0
 servers:
   - url: http://localhost:8080/api
     description: Backend Spring Boot local (desde la Fase 1)
@@ -23,6 +23,7 @@ tags:
   - name: shifts
   - name: handovers
   - name: clinical
+  - name: ai
 security:
   - bearerAuth: []
 
@@ -462,6 +463,27 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+
+  /ai/episodes/{id}/summary:
+    post:
+      tags: [ai]
+      summary: |
+        Genera un borrador de resumen del episodio (RF-16) mediante CardioCare AI.
+        Cada dato cita su registro fuente; el borrador NUNCA se incorpora
+        automáticamente (regla dura 6: siempre pendiente de revisión humana).
+        Si el servicio IA no está disponible responde 200 con status UNAVAILABLE
+        (RNF-12: la degradación no rompe el resto del sistema).
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Borrador generado (status OK) o servicio IA no disponible (status UNAVAILABLE)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiBorrador'
         '404':
           $ref: '#/components/responses/NoEncontrado'
 
@@ -1036,3 +1058,63 @@ components:
           type: integer
           format: int64
       required: [content, page, size, totalElements]
+
+    AiFuente:
+      type: object
+      description: Registro fuente que respalda el dato (trazabilidad del borrador)
+      properties:
+        table:
+          type: string
+          example: clinical_notes
+        id:
+          type: integer
+          format: int64
+      required: [table, id]
+
+    AiItem:
+      type: object
+      properties:
+        text:
+          type: string
+        source:
+          $ref: '#/components/schemas/AiFuente'
+      required: [text, source]
+
+    AiSeccion:
+      type: object
+      properties:
+        title:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiItem'
+      required: [title, items]
+
+    AiBorrador:
+      type: object
+      description: |
+        Borrador generado por CardioCare AI. generator identifica el motor usado
+        (templates = determinista, llm = modelo local, templates-fallback = degradación
+        interna del generador LLM). El contenido es siempre un borrador pendiente de
+        revisión humana; jamás se persiste automáticamente como nota clínica.
+      properties:
+        status:
+          type: string
+          enum: [OK, UNAVAILABLE]
+        generator:
+          type: string
+        episodeId:
+          type: integer
+          format: int64
+        sections:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiSeccion'
+        message:
+          type: string
+          description: Presente en UNAVAILABLE con la indicación para el profesional
+        createdAt:
+          type: string
+          format: date-time
+      required: [status, episodeId]

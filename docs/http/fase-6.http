@@ -1,0 +1,32 @@
+### Fase 6 — CardioCare AI: validación manual (Persona A)
+### Requiere: make db-up && make run && make ai-up  (backend :8080, FastAPI :8000)
+
+### 1. Login (admin — tiene ai:read)
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{"username": "admin", "password": "admin123"}
+
+### 2. Borrador de resumen del episodio 1 (cada dato cita su fuente)
+### Espera: 200 {"status":"OK","generator":"templates","episodeId":1,"sections":[...6...]}
+POST http://localhost:8080/api/ai/episodes/1/summary
+Authorization: Bearer {{token}}
+
+### 3. Episodio inexistente → 404
+POST http://localhost:8080/api/ai/episodes/9999/summary
+Authorization: Bearer {{token}}
+
+### 4. Sin token → 401
+POST http://localhost:8080/api/ai/episodes/1/summary
+
+### 5. Degradación RNF-12: parar el servicio IA (make ai-stop) y repetir el paso 2
+### Espera: 200 {"status":"UNAVAILABLE","message":"..."} y fila ai_requests con status DEGRADED
+
+### 6. Modo IA-2 con Ollama (opcional): .env con GENERATOR_BACKEND=llm, luego
+###   make ai-stop && make ai-up   (FastAPI lee GENERATOR_BACKEND del .env)
+### El paso 2 devuelve "generator":"llm" si el modelo responde dentro del timeout.
+### Inferencia local por CPU tarda ~1-2 min: subir LLM_TIMEOUT_SECONDS (ej. 240) y
+### arrancar el backend con AI_SERVICE_TIMEOUT_MS=180000 para esa prueba.
+
+### 7. Registro de solicitudes (metadata, sin contexto ni borrador)
+### SELECT usuario, episodio, generator, status, created_at FROM ai_requests ORDER BY id DESC;

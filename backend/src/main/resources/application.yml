@@ -25,3 +25,10 @@ server:
   # El contrato (contracts/openapi.yaml) sirve todo bajo /api
   servlet:
     context-path: /api
+
+ai:
+  service:
+    # CardioCare AI (FastAPI): el backend arma el contexto y llama por HTTP.
+    # El servicio IA no tiene credenciales de BD (regla dura 5).
+    base-url: ${AI_SERVICE_BASE_URL:http://localhost:8000}
+    timeout-ms: ${AI_SERVICE_TIMEOUT_MS:5000}
