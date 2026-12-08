@@ -29,9 +29,10 @@ public class TaskController {
     PageResponse<TaskDetail> list(
             @RequestParam(required = false) Long episodeId,
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) Boolean overdue,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return taskService.search(episodeId, status, page, size);
+        return taskService.search(episodeId, status, overdue, page, size);
     }
 
     @PostMapping

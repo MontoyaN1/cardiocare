@@ -35,8 +35,10 @@ public class TaskService {
     }
 
     @Transactional(readOnly = true)
-    PageResponse<TaskDetail> search(Long episodeId, String status, int page, int size) {
-        Page<Task> result = tasks.search(episodeId, status, PageRequest.of(page, size, Sort.by("id")));
+    PageResponse<TaskDetail> search(Long episodeId, String status, Boolean overdue, int page, int size) {
+        Page<Task> result = tasks.search(episodeId, status,
+                // nunca null: PG enlaza un placeholder null en "IS FALSE" como bytea
+                Boolean.TRUE.equals(overdue), PageRequest.of(page, size, Sort.by("id")));
         Map<Long, Long> vigentes = vigentes(result.getContent().stream().map(Task::getId).toList());
         return PageResponse.from(result, task -> TaskDetail.from(task, vigentes.get(task.getId())));
     }

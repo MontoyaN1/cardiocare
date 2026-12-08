@@ -11,7 +11,7 @@ info:
       quitar forma existente = major (se coordina en fase).
     - Errores uniformes con ProblemDetail (RFC 7807 / formato nativo de Spring Boot 4).
     - Datos 100% ficticios; la autorización se valida en el backend, nunca en el cliente.
-  version: 0.2.0
+  version: 0.3.0
 servers:
   - url: http://localhost:8080/api
     description: Backend Spring Boot local (desde la Fase 1)
@@ -22,6 +22,7 @@ tags:
   - name: tasks
   - name: shifts
   - name: handovers
+  - name: clinical
 security:
   - bearerAuth: []
 
@@ -175,6 +176,11 @@ paths:
           in: query
           schema:
             $ref: '#/components/schemas/EstadoTarea'
+        - name: overdue
+          in: query
+          description: true filtra solo actividades vencidas (RF-12: con dueDate pasada y aún no COMPLETED)
+          schema:
+            type: boolean
         - $ref: '#/components/parameters/Pagina'
         - $ref: '#/components/parameters/Tamano'
       responses:
@@ -370,6 +376,94 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+
+  /vital-sign-records:
+    get:
+      tags: [clinical]
+      summary: Lista paginada de registros de signos vitales (RF-09, filtrable por episodio)
+      parameters:
+        - name: episodeId
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/Tamano'
+      responses:
+        '200':
+          description: Página de registros de signos vitales
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaRegistrosVitales'
+    post:
+      tags: [clinical]
+      summary: Registra signos vitales de un episodio (RF-09); sin actualización ni borrado (trazabilidad)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistroVitalNuevo'
+      responses:
+        '201':
+          description: Registro creado con el profesional de la sesión
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistroVitalDetalle'
+        '400':
+          description: Medida fuera del rango fisiológico aceptado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+
+  /clinical-notes:
+    get:
+      tags: [clinical]
+      summary: Lista paginada de notas clínicas de evolución (RF-09/RF-14, filtrable por episodio)
+      parameters:
+        - name: episodeId
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/Tamano'
+      responses:
+        '200':
+          description: Página de notas clínicas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaNotas'
+    post:
+      tags: [clinical]
+      summary: Registra una nota de evolución (RF-09); sin actualización ni borrado (trazabilidad)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotaNueva'
+      responses:
+        '201':
+          description: Nota creada con el profesional de la sesión
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotaDetalle'
+        '400':
+          description: Contenido faltante
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
 
 components:
   securitySchemes:
@@ -810,6 +904,130 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/HandoverDetalle'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+      required: [content, page, size, totalElements]
+
+    RegistroVitalNuevo:
+      type: object
+      description: Medidas en las unidades del protocolo; cada una opcional pero validada en rango si viene
+      properties:
+        episodeId:
+          type: integer
+          format: int64
+        systolicPressure:
+          type: number
+          minimum: 20
+          maximum: 300
+        diastolicPressure:
+          type: number
+          minimum: 10
+          maximum: 200
+        heartRate:
+          type: number
+          minimum: 0
+          maximum: 300
+        respiratoryRate:
+          type: number
+          minimum: 0
+          maximum: 80
+        oxygenSaturation:
+          type: number
+          minimum: 0
+          maximum: 100
+        temperature:
+          type: number
+          minimum: 25
+          maximum: 45
+      required: [episodeId]
+
+    RegistroVitalDetalle:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        episodeId:
+          type: integer
+          format: int64
+        professionalId:
+          type: integer
+          format: int64
+          description: Profesional que registró (trazabilidad, regla dura de convenciones)
+        systolicPressure:
+          type: number
+        diastolicPressure:
+          type: number
+        heartRate:
+          type: number
+        respiratoryRate:
+          type: number
+        oxygenSaturation:
+          type: number
+        temperature:
+          type: number
+        recordedAt:
+          type: string
+          format: date-time
+      required: [id, episodeId, professionalId, recordedAt]
+
+    PaginaRegistrosVitales:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegistroVitalDetalle'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+      required: [content, page, size, totalElements]
+
+    NotaNueva:
+      type: object
+      properties:
+        episodeId:
+          type: integer
+          format: int64
+        content:
+          type: string
+      required: [episodeId, content]
+
+    NotaDetalle:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        episodeId:
+          type: integer
+          format: int64
+        professionalId:
+          type: integer
+          format: int64
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, episodeId, professionalId, content, createdAt]
+
+    PaginaNotas:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotaDetalle'
         page:
           type: integer
         size:

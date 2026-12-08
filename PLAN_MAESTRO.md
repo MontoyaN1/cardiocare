@@ -132,7 +132,7 @@ Cada fase tiene **un titular** (dueño del entregable) y **un relevo** (apoyo ba
 - **Integración:** se cambia el mock de pacientes por la API real; se valida paginado y filtros contra el seed.
 - **Riesgos:** el contrato v0 no calza con lo que la UI necesita (campos, formatos de fecha) → corregir contrato en PR, regenerar fixtures; NO parchear de lado. Es el ensayo general del mecanismo D3.
 
-### Fase 3 — Seguimiento clínico y actividades (3 semanas)
+### Fase 3 — Seguimiento clínico y actividades (3 semanas) 🚧 EN CURSO
 - **Objetivo:** el corazón asistencial: vitals, notas, tareas con estados.
 - **Titular B** (UI de seguimiento y actividades); **relevo A** (endpoints vitals/notes/tasks).
 - **Entregable verificable:** se registran signos vitales y notas en un episodio; se crean/actualizan actividades (PENDING → IN_PROGRESS → COMPLETED); las vencidas aparecen marcadas; todo queda en auditoría.
