@@ -141,7 +141,7 @@ Cada fase tiene **un titular** (dueño del entregable) y **un relevo** (apoyo ba
 - **Integración:** flujo manual completo en la UI con datos reales (30 min conjuntos).
 - **Riesgos:** sobrediseño de gráficos o de "planes de cuidado" → recortar a lo imprescindible; care_plans queda para después (anexo §20 lo saca del MVP).
 
-### Fase 4 — Turnos y entrega SBAR (2,5 semanas)
+### Fase 4 — Turnos y entrega SBAR (2,5 semanas) 🚧 EN CURSO
 - **Objetivo:** continuidad del cuidado entre turnos.
 - **Titular A** (turnos, handovers, transacción de pendientes); **relevo B** (Remote Shifts UI).
 - **Entregable verificable:** se registra una entrega de turno con las 4 secciones SBAR, con quién entrega, quién recibe y confirmación; las actividades pendientes se transfieren al equipo entrante.

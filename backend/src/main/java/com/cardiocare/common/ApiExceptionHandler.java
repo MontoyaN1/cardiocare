@@ -1,6 +1,7 @@
 package com.cardiocare.common;
 
 import java.time.Instant;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -36,6 +37,11 @@ public class ApiExceptionHandler {
                 .map(error -> error.getField() + ": " + error.getDefaultMessage())
                 .toList());
         return detail;
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ProblemDetail notReadable(HttpMessageNotReadableException ex) {
+        return of(HttpStatus.BAD_REQUEST, "cuerpo de la solicitud inválido");
     }
 
     private ProblemDetail of(HttpStatus status, String message) {

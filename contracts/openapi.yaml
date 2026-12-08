@@ -11,7 +11,7 @@ info:
       quitar forma existente = major (se coordina en fase).
     - Errores uniformes con ProblemDetail (RFC 7807 / formato nativo de Spring Boot 4).
     - Datos 100% ficticios; la autorización se valida en el backend, nunca en el cliente.
-  version: 0.1.0
+  version: 0.2.0
 servers:
   - url: http://localhost:8080/api
     description: Backend Spring Boot local (desde la Fase 1)
@@ -19,6 +19,9 @@ tags:
   - name: auth
   - name: patients
   - name: episodes
+  - name: tasks
+  - name: shifts
+  - name: handovers
 security:
   - bearerAuth: []
 
@@ -157,6 +160,216 @@ paths:
                 $ref: '#/components/schemas/EpisodioDetalle'
         '404':
           $ref: '#/components/responses/NoEncontrado'
+
+  /tasks:
+    get:
+      tags: [tasks]
+      summary: Lista paginada de actividades (RF-11/RF-12, filtrable por episodio y estado)
+      parameters:
+        - name: episodeId
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/EstadoTarea'
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/Tamano'
+      responses:
+        '200':
+          description: Página de actividades
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaTareas'
+    post:
+      tags: [tasks]
+      summary: Crea una actividad asistencial (RF-11)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TareaNueva'
+      responses:
+        '201':
+          description: Actividad creada (estado PENDING)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TareaDetalle'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+
+  /tasks/{id}/status:
+    patch:
+      tags: [tasks]
+      summary: Actualiza el estado de una actividad (RF-11: PENDING → IN_PROGRESS → COMPLETED)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CambioEstadoTarea'
+      responses:
+        '200':
+          description: Estado actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TareaDetalle'
+        '400':
+          description: Estado fuera del flujo permitido
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+
+  /shifts:
+    get:
+      tags: [shifts]
+      summary: Lista paginada de turnos (RF-07)
+      parameters:
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/Tamano'
+      responses:
+        '200':
+          description: Página de turnos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaTurnos'
+    post:
+      tags: [shifts]
+      summary: Crea un turno con sus horarios (RF-07)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TurnoNuevo'
+      responses:
+        '201':
+          description: Turno creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TurnoDetalle'
+        '400':
+          description: Horarios inválidos (fin anterior o igual al inicio)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
+  /shifts/{id}/assignments:
+    post:
+      tags: [shifts]
+      summary: Asigna un profesional al turno (RF-06/RF-07; un turno admite varios profesionales)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AsignacionTurno'
+      responses:
+        '201':
+          description: Profesional asignado; devuelve el turno con sus asignaciones
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TurnoDetalle'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: El profesional ya está asignado a ese turno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
+  /shift-handovers:
+    get:
+      tags: [handovers]
+      summary: Lista paginada de entregas de turno (RF-13, filtrable por episodio)
+      parameters:
+        - name: episodeId
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/Tamano'
+      responses:
+        '200':
+          description: Página de entregas de turno
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaHandovers'
+    post:
+      tags: [handovers]
+      summary: Prepara una entrega de turno con las 4 secciones SBAR (RF-13)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandoverNuevo'
+      responses:
+        '201':
+          description: Entrega registrada; queda pendiente de confirmación de recepción
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoverDetalle'
+        '400':
+          description: Sección SBAR faltante
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+
+  /shift-handovers/{id}/confirm:
+    post:
+      tags: [handovers]
+      summary: |
+        Confirma la recepción y transfiere en una transacción las actividades
+        PENDING del episodio al profesional que recibe (regla 7.5: las pendientes
+        no desaparecen). Permiso propio: handovers:receive (riesgo documentado de F4).
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmacionHandover'
+      responses:
+        '200':
+          description: Recepción confirmada y pendientes transferidas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoverDetalle'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: La entrega ya fue confirmada antes
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
 
 components:
   securitySchemes:
@@ -382,6 +595,221 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/EpisodioDetalle'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+      required: [content, page, size, totalElements]
+
+    EstadoTarea:
+      type: string
+      enum: [PENDING, IN_PROGRESS, COMPLETED]
+
+    TareaNueva:
+      type: object
+      properties:
+        episodeId:
+          type: integer
+          format: int64
+        title:
+          type: string
+          maxLength: 150
+        description:
+          type: string
+        dueDate:
+          type: string
+          format: date-time
+      required: [episodeId, title]
+
+    TareaDetalle:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        episodeId:
+          type: integer
+          format: int64
+        title:
+          type: string
+        description:
+          type: string
+        status:
+          $ref: '#/components/schemas/EstadoTarea'
+        dueDate:
+          type: string
+          format: date-time
+        assigneeId:
+          type: integer
+          format: int64
+          description: Profesional con la asignación vigente (última asignación registrada)
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, episodeId, title, status]
+
+    CambioEstadoTarea:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/EstadoTarea'
+      required: [status]
+
+    PaginaTareas:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/TareaDetalle'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+      required: [content, page, size, totalElements]
+
+    TurnoNuevo:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 80
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+      required: [name, startsAt, endsAt]
+
+    AsignacionTurnoDetalle:
+      type: object
+      properties:
+        userId:
+          type: integer
+          format: int64
+      required: [userId]
+
+    TurnoDetalle:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        assignments:
+          type: array
+          description: Profesionales asignados al turno
+          items:
+            $ref: '#/components/schemas/AsignacionTurnoDetalle'
+      required: [id, name, startsAt, endsAt]
+
+    AsignacionTurno:
+      type: object
+      properties:
+        userId:
+          type: integer
+          format: int64
+      required: [userId]
+
+    PaginaTurnos:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/TurnoDetalle'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+      required: [content, page, size, totalElements]
+
+    HandoverNuevo:
+      type: object
+      properties:
+        episodeId:
+          type: integer
+          format: int64
+        situation:
+          type: string
+          description: S — situación actual del paciente
+        background:
+          type: string
+          description: B — antecedentes relevantes del episodio
+        assessment:
+          type: string
+          description: A — evaluación del profesional que entrega
+        recommendation:
+          type: string
+          description: R — recomendaciones para el equipo entrante
+      required: [episodeId, situation, background, assessment, recommendation]
+
+    HandoverDetalle:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        episodeId:
+          type: integer
+          format: int64
+        deliveredBy:
+          type: integer
+          format: int64
+        receivedBy:
+          type: integer
+          format: int64
+          nullable: true
+        situation:
+          type: string
+        background:
+          type: string
+        assessment:
+          type: string
+        recommendation:
+          type: string
+        deliveredAt:
+          type: string
+          format: date-time
+        receivedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required: [id, episodeId, deliveredBy, situation, background, assessment, recommendation, deliveredAt]
+
+    ConfirmacionHandover:
+      type: object
+      properties:
+        receivedBy:
+          type: integer
+          format: int64
+          description: Profesional que recibe el turno (identidad verificada en backend)
+      required: [receivedBy]
+
+    PaginaHandovers:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/HandoverDetalle'
         page:
           type: integer
         size:

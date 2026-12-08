@@ -1,0 +1,62 @@
+### Fase 4 — validación manual (Persona A)
+### Requiere: make db-up && make run  (http://localhost:8080, context-path /api)
+
+### 1. Login (admin — todos los permisos)
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{"username": "admin", "password": "admin123"}
+
+### 2. Crear actividad para el episodio 1 (queda PENDING y asignada a quien la crea)
+POST http://localhost:8080/api/tasks
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{"episodeId": 1, "title": "Control de drenaje torácico", "description": "Registrar débito cada 4 horas", "dueDate": "2026-12-08T14:00:00Z"}
+
+### 3. Pendientes del episodio (assigneeId = responsable vigente)
+GET http://localhost:8080/api/tasks?episodeId=1&status=PENDING
+Authorization: Bearer {{token}}
+
+### 4. Cambiar estado de una actividad (PENDING → IN_PROGRESS → COMPLETED)
+PATCH http://localhost:8080/api/tasks/1/status
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{"status": "IN_PROGRESS"}
+
+### 5. Crear turno (endsAt anterior a startsAt → 400)
+POST http://localhost:8080/api/shifts
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{"name": "Turno noche UCI", "startsAt": "2026-12-08T19:00:00Z", "endsAt": "2026-12-09T07:00:00Z"}
+
+### 6. Asignar profesional al turno (duplicado → 409; turno inexistente → 404)
+POST http://localhost:8080/api/shifts/1/assignments
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{"userId": 2}
+
+### 7. Preparar entrega de turno SBAR (las 4 secciones son obligatorias)
+POST http://localhost:8080/api/shift-handovers
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{"episodeId": 1, "situation": "Paciente postoperatorio día 5, estable", "background": "CABG sin complicaciones", "assessment": "Dolor controlado", "recommendation": "Continuar movilización temprana"}
+
+### 8. Confirmar recepción y transferir pendientes (permiso handovers:receive)
+### receivedBy = id del profesional que recibe; una segunda confirmación → 409
+POST http://localhost:8080/api/shift-handovers/1/confirm
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{"receivedBy": 2}
+
+### 9. Verificar el traslado: assigneeId de las pendientes ahora es receivedBy
+GET http://localhost:8080/api/tasks?episodeId=1&status=PENDING
+Authorization: Bearer {{token}}
+
+### 10. Sin token → 401 (la autorización vive en el backend, regla dura 4)
+GET http://localhost:8080/api/tasks
