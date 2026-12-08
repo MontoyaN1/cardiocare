@@ -17,6 +17,7 @@
 - **RED:** 9/9 tests fallando (404, endpoints inexistentes) — verificado antes de escribir código.
 - **GREEN:** `make test` → **10/10 verdes** (`Fase2PacientesEpisodiosTest` 9 + contexto 1), contra PostgreSQL real vía MockMvc.
 - **Smoke punta a punta** (jar real + curl): health `UP`, login 200 con token, lista 200, búsqueda 200, detalle 200/404, episodios 200/201, sin token 401, 0 errores en log.
+- **E2E vía navegador real (Playwright MCP):** mismo flujo ejecutado con `fetch` desde un navegador auténtico (login → lista → búsqueda → detalle → crear episodio → sin token 401) — confirma que la API es consumible tal cual lo hará la UI del relevo B. Guion de referencia guardado en el historial de la sesión; para B queda `docs/http/fase-2.http` como guía de pasos.
 
 ## Decisiones y hallazgos (para el relevo B y la ceremonia de integración)
 
