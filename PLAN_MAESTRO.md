@@ -169,7 +169,7 @@ Cada fase tiene **un titular** (dueño del entregable) y **un relevo** (apoyo ba
 - **Riesgos:** tentación de conectar FastAPI directo a PostgreSQL → prohibido por diseño (anexo §19); el resumen "inventa" algo → la plantilla determinista solo reformatea lo recibido; si un campo no viene, imprime "sin información disponible".
 - **(IA-2 opcional, +2 semanas):** reemplazar el generador por LLM local vía Ollama, mismo contrato de contexto y de salida; solo si IA-1 quedó sólida.
 
-### Fase 7 — Calidad, Docker completo y CI (2 semanas)
+### Fase 7 — Calidad, Docker completo y CI (2 semanas) 🚧 EN CURSO (carril A listo)
 - **Objetivo:** reproducibilidad: `docker compose up` levanta TODO y CI está verde.
 - **Titular B** (Dockerfile y pipeline frontend, limpieza de consola); **relevo A** (Dockerfiles backend/ai, compose con healthchecks, pipeline backend).
 - **Entregable verificable:** en una máquina limpia, `docker compose up` sirve el sistema completo; GitHub Actions ejecuta por carpeta: tests backend, build de los 5 apps Angular, tests frontend, lint.
