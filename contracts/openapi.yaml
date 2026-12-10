@@ -11,7 +11,7 @@ info:
       quitar forma existente = major (se coordina en fase).
     - Errores uniformes con ProblemDetail (RFC 7807 / formato nativo de Spring Boot 4).
     - Datos 100% ficticios; la autorización se valida en el backend, nunca en el cliente.
-  version: 0.1.0
+  version: 0.5.0
 servers:
   - url: http://localhost:8080/api
     description: Backend Spring Boot local (desde la Fase 1)
@@ -19,6 +19,11 @@ tags:
   - name: auth
   - name: patients
   - name: episodes
+  - name: tasks
+  - name: shifts
+  - name: handovers
+  - name: clinical
+  - name: ai
 security:
   - bearerAuth: []
 
@@ -155,6 +160,373 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EpisodioDetalle'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+
+  /care-episodes/{id}/discharge:
+    post:
+      tags: [episodes]
+      summary: Registra el alta hospitalaria y cierra el episodio (flujo demo §14)
+      description: >
+        Decisión médica definitiva: crea el registro de alta con sus instrucciones,
+        marca el episodio CLOSED con su fecha de egreso y audita la autorización.
+        Sin borrados silenciosos; correcciones solo por nueva alta no soportada (409).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AltaNueva'
+      responses:
+        '201':
+          description: Alta registrada y episodio cerrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AltaDetalle'
+        '403':
+          description: El rol no tiene permiso de autorizar altas
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: El episodio ya está cerrado o ya tiene alta registrada
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
+  /tasks:
+    get:
+      tags: [tasks]
+      summary: Lista paginada de actividades (RF-11/RF-12, filtrable por episodio y estado)
+      parameters:
+        - name: episodeId
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/EstadoTarea'
+        - name: overdue
+          in: query
+          description: true filtra solo actividades vencidas (RF-12: con dueDate pasada y aún no COMPLETED)
+          schema:
+            type: boolean
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/Tamano'
+      responses:
+        '200':
+          description: Página de actividades
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaTareas'
+    post:
+      tags: [tasks]
+      summary: Crea una actividad asistencial (RF-11)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TareaNueva'
+      responses:
+        '201':
+          description: Actividad creada (estado PENDING)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TareaDetalle'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+
+  /tasks/{id}/status:
+    patch:
+      tags: [tasks]
+      summary: Actualiza el estado de una actividad (RF-11: PENDING → IN_PROGRESS → COMPLETED)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CambioEstadoTarea'
+      responses:
+        '200':
+          description: Estado actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TareaDetalle'
+        '400':
+          description: Estado fuera del flujo permitido
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+
+  /shifts:
+    get:
+      tags: [shifts]
+      summary: Lista paginada de turnos (RF-07)
+      parameters:
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/Tamano'
+      responses:
+        '200':
+          description: Página de turnos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaTurnos'
+    post:
+      tags: [shifts]
+      summary: Crea un turno con sus horarios (RF-07)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TurnoNuevo'
+      responses:
+        '201':
+          description: Turno creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TurnoDetalle'
+        '400':
+          description: Horarios inválidos (fin anterior o igual al inicio)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
+  /shifts/{id}/assignments:
+    post:
+      tags: [shifts]
+      summary: Asigna un profesional al turno (RF-06/RF-07; un turno admite varios profesionales)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AsignacionTurno'
+      responses:
+        '201':
+          description: Profesional asignado; devuelve el turno con sus asignaciones
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TurnoDetalle'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: El profesional ya está asignado a ese turno
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
+  /shift-handovers:
+    get:
+      tags: [handovers]
+      summary: Lista paginada de entregas de turno (RF-13, filtrable por episodio)
+      parameters:
+        - name: episodeId
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/Tamano'
+      responses:
+        '200':
+          description: Página de entregas de turno
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaHandovers'
+    post:
+      tags: [handovers]
+      summary: Prepara una entrega de turno con las 4 secciones SBAR (RF-13)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandoverNuevo'
+      responses:
+        '201':
+          description: Entrega registrada; queda pendiente de confirmación de recepción
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoverDetalle'
+        '400':
+          description: Sección SBAR faltante
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+
+  /shift-handovers/{id}/confirm:
+    post:
+      tags: [handovers]
+      summary: |
+        Confirma la recepción y transfiere en una transacción las actividades
+        PENDING del episodio al profesional que recibe (regla 7.5: las pendientes
+        no desaparecen). Permiso propio: handovers:receive (riesgo documentado de F4).
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmacionHandover'
+      responses:
+        '200':
+          description: Recepción confirmada y pendientes transferidas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoverDetalle'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: La entrega ya fue confirmada antes
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
+  /vital-sign-records:
+    get:
+      tags: [clinical]
+      summary: Lista paginada de registros de signos vitales (RF-09, filtrable por episodio)
+      parameters:
+        - name: episodeId
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/Tamano'
+      responses:
+        '200':
+          description: Página de registros de signos vitales
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaRegistrosVitales'
+    post:
+      tags: [clinical]
+      summary: Registra signos vitales de un episodio (RF-09); sin actualización ni borrado (trazabilidad)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistroVitalNuevo'
+      responses:
+        '201':
+          description: Registro creado con el profesional de la sesión
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistroVitalDetalle'
+        '400':
+          description: Medida fuera del rango fisiológico aceptado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+
+  /clinical-notes:
+    get:
+      tags: [clinical]
+      summary: Lista paginada de notas clínicas de evolución (RF-09/RF-14, filtrable por episodio)
+      parameters:
+        - name: episodeId
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/Tamano'
+      responses:
+        '200':
+          description: Página de notas clínicas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaNotas'
+    post:
+      tags: [clinical]
+      summary: Registra una nota de evolución (RF-09); sin actualización ni borrado (trazabilidad)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotaNueva'
+      responses:
+        '201':
+          description: Nota creada con el profesional de la sesión
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotaDetalle'
+        '400':
+          description: Contenido faltante
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+
+  /ai/episodes/{id}/summary:
+    post:
+      tags: [ai]
+      summary: |
+        Genera un borrador de resumen del episodio (RF-16) mediante CardioCare AI.
+        Cada dato cita su registro fuente; el borrador NUNCA se incorpora
+        automáticamente (regla dura 6: siempre pendiente de revisión humana).
+        Si el servicio IA no está disponible responde 200 con status UNAVAILABLE
+        (RNF-12: la degradación no rompe el resto del sistema).
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Borrador generado (status OK) o servicio IA no disponible (status UNAVAILABLE)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiBorrador'
         '404':
           $ref: '#/components/responses/NoEncontrado'
 
@@ -375,6 +747,51 @@ components:
           format: date-time
       required: [id, patientId, admissionDate, status]
 
+    AltaNueva:
+      type: object
+      description: Decisión de alta del médico autorizado; sin datos clínicos nuevos
+        (solo instrucciones de egreso — regla dura 6)
+      properties:
+        dischargeDate:
+          type: string
+          format: date-time
+          description: Fecha y hora del egreso; por defecto el instante de la autorización
+        instructions:
+          type: string
+          nullable: true
+          description: Instrucciones de cuidado para el alta
+        followUp:
+          type: string
+          nullable: true
+          description: Seguimiento ambulatorio acordado
+
+    AltaDetalle:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        episodeId:
+          type: integer
+          format: int64
+        authorizedBy:
+          type: integer
+          format: int64
+          description: Usuario que autorizó el alta
+        authorizedByName:
+          type: string
+          nullable: true
+        dischargeDate:
+          type: string
+          format: date-time
+        instructions:
+          type: string
+          nullable: true
+        followUp:
+          type: string
+          nullable: true
+      required: [id, episodeId, authorizedBy, dischargeDate]
+
     PaginaEpisodios:
       type: object
       properties:
@@ -390,3 +807,402 @@ components:
           type: integer
           format: int64
       required: [content, page, size, totalElements]
+
+    EstadoTarea:
+      type: string
+      enum: [PENDING, IN_PROGRESS, COMPLETED]
+
+    TareaNueva:
+      type: object
+      properties:
+        episodeId:
+          type: integer
+          format: int64
+        title:
+          type: string
+          maxLength: 150
+        description:
+          type: string
+        dueDate:
+          type: string
+          format: date-time
+      required: [episodeId, title]
+
+    TareaDetalle:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        episodeId:
+          type: integer
+          format: int64
+        title:
+          type: string
+        description:
+          type: string
+        status:
+          $ref: '#/components/schemas/EstadoTarea'
+        dueDate:
+          type: string
+          format: date-time
+        assigneeId:
+          type: integer
+          format: int64
+          description: Profesional con la asignación vigente (última asignación registrada)
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, episodeId, title, status]
+
+    CambioEstadoTarea:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/EstadoTarea'
+      required: [status]
+
+    PaginaTareas:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/TareaDetalle'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+      required: [content, page, size, totalElements]
+
+    TurnoNuevo:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 80
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+      required: [name, startsAt, endsAt]
+
+    AsignacionTurnoDetalle:
+      type: object
+      properties:
+        userId:
+          type: integer
+          format: int64
+      required: [userId]
+
+    TurnoDetalle:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        assignments:
+          type: array
+          description: Profesionales asignados al turno
+          items:
+            $ref: '#/components/schemas/AsignacionTurnoDetalle'
+      required: [id, name, startsAt, endsAt]
+
+    AsignacionTurno:
+      type: object
+      properties:
+        userId:
+          type: integer
+          format: int64
+      required: [userId]
+
+    PaginaTurnos:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/TurnoDetalle'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+      required: [content, page, size, totalElements]
+
+    HandoverNuevo:
+      type: object
+      properties:
+        episodeId:
+          type: integer
+          format: int64
+        situation:
+          type: string
+          description: S — situación actual del paciente
+        background:
+          type: string
+          description: B — antecedentes relevantes del episodio
+        assessment:
+          type: string
+          description: A — evaluación del profesional que entrega
+        recommendation:
+          type: string
+          description: R — recomendaciones para el equipo entrante
+      required: [episodeId, situation, background, assessment, recommendation]
+
+    HandoverDetalle:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        episodeId:
+          type: integer
+          format: int64
+        deliveredBy:
+          type: integer
+          format: int64
+        receivedBy:
+          type: integer
+          format: int64
+          nullable: true
+        situation:
+          type: string
+        background:
+          type: string
+        assessment:
+          type: string
+        recommendation:
+          type: string
+        deliveredAt:
+          type: string
+          format: date-time
+        receivedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required: [id, episodeId, deliveredBy, situation, background, assessment, recommendation, deliveredAt]
+
+    ConfirmacionHandover:
+      type: object
+      properties:
+        receivedBy:
+          type: integer
+          format: int64
+          description: Profesional que recibe el turno (identidad verificada en backend)
+      required: [receivedBy]
+
+    PaginaHandovers:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/HandoverDetalle'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+      required: [content, page, size, totalElements]
+
+    RegistroVitalNuevo:
+      type: object
+      description: Medidas en las unidades del protocolo; cada una opcional pero validada en rango si viene
+      properties:
+        episodeId:
+          type: integer
+          format: int64
+        systolicPressure:
+          type: number
+          minimum: 20
+          maximum: 300
+        diastolicPressure:
+          type: number
+          minimum: 10
+          maximum: 200
+        heartRate:
+          type: number
+          minimum: 0
+          maximum: 300
+        respiratoryRate:
+          type: number
+          minimum: 0
+          maximum: 80
+        oxygenSaturation:
+          type: number
+          minimum: 0
+          maximum: 100
+        temperature:
+          type: number
+          minimum: 25
+          maximum: 45
+      required: [episodeId]
+
+    RegistroVitalDetalle:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        episodeId:
+          type: integer
+          format: int64
+        professionalId:
+          type: integer
+          format: int64
+          description: Profesional que registró (trazabilidad, regla dura de convenciones)
+        systolicPressure:
+          type: number
+        diastolicPressure:
+          type: number
+        heartRate:
+          type: number
+        respiratoryRate:
+          type: number
+        oxygenSaturation:
+          type: number
+        temperature:
+          type: number
+        recordedAt:
+          type: string
+          format: date-time
+      required: [id, episodeId, professionalId, recordedAt]
+
+    PaginaRegistrosVitales:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegistroVitalDetalle'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+      required: [content, page, size, totalElements]
+
+    NotaNueva:
+      type: object
+      properties:
+        episodeId:
+          type: integer
+          format: int64
+        content:
+          type: string
+      required: [episodeId, content]
+
+    NotaDetalle:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        episodeId:
+          type: integer
+          format: int64
+        professionalId:
+          type: integer
+          format: int64
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, episodeId, professionalId, content, createdAt]
+
+    PaginaNotas:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotaDetalle'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+      required: [content, page, size, totalElements]
+
+    AiFuente:
+      type: object
+      description: Registro fuente que respalda el dato (trazabilidad del borrador)
+      properties:
+        table:
+          type: string
+          example: clinical_notes
+        id:
+          type: integer
+          format: int64
+      required: [table, id]
+
+    AiItem:
+      type: object
+      properties:
+        text:
+          type: string
+        source:
+          $ref: '#/components/schemas/AiFuente'
+      required: [text, source]
+
+    AiSeccion:
+      type: object
+      properties:
+        title:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiItem'
+      required: [title, items]
+
+    AiBorrador:
+      type: object
+      description: |
+        Borrador generado por CardioCare AI. generator identifica el motor usado
+        (templates = determinista, llm = modelo local, templates-fallback = degradación
+        interna del generador LLM). El contenido es siempre un borrador pendiente de
+        revisión humana; jamás se persiste automáticamente como nota clínica.
+      properties:
+        status:
+          type: string
+          enum: [OK, UNAVAILABLE]
+        generator:
+          type: string
+        episodeId:
+          type: integer
+          format: int64
+        sections:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiSeccion'
+        message:
+          type: string
+          description: Presente en UNAVAILABLE con la indicación para el profesional
+        createdAt:
+          type: string
+          format: date-time
+      required: [status, episodeId]

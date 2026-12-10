@@ -105,7 +105,7 @@ Cada fase tiene **un titular** (dueño del entregable) y **un relevo** (apoyo ba
 
 > Cada fase termina con un **entregable verificable**: algo que se puede demostrar ejecutando comandos del README. Si el proyecto se detuviera al final de cualquier fase, queda algo coherente y funcional.
 
-### Fase 0 — Preparación, estructura de carpetas y contrato API (2 semanas)
+### Fase 0 — Preparación, estructura de carpetas y contrato API (2 semanas) ✅ COMPLETADA
 - **Objetivo:** estructura de carpetas del monorepo creada y el contrato v0 escrito a cuatro manos.
 - **Titular A** (crea el árbol §4.1, esqueleto backend, docker-compose); **relevo B** (valida el árbol y monta el workspace Angular dentro de él).
 - **Entregable verificable:** estructura de carpetas completa según §4.1; `docker compose up` levanta PostgreSQL; shell Angular sirve "hello world" con Federation; `contracts/openapi.yaml` v0 (auth + pacientes + episodios) revisado y aprobado por ambos.
@@ -123,7 +123,7 @@ Cada fase tiene **un titular** (dueño del entregable) y **un relevo** (apoyo ba
 - **Integración:** B conecta el login UI al endpoint real de A (media sesión). El resto: B usa mock de auth.
 - **Riesgos:** shared dependencies de Angular mal declaradas (doble instancia de `@angular/core`) → checklist de singleton en la configuración federation; sesión larga de debugging compartida solo si ambos están bloqueados.
 
-### Fase 2 — Dominio clínico núcleo: pacientes y episodios (3 semanas)
+### Fase 2 — Dominio clínico núcleo: pacientes y episodios (3 semanas) 🚧 EN CURSO
 - **Objetivo:** primer ciclo completo contrato → backend → UI.
 - **Titular A** (entidades, endpoints, migraciones, auditoría); **relevo B** (vistas Clinical, primero con fixtures).
 - **Entregable verificable:** desde la UI, un usuario autorizado ve la lista de pacientes ficticios, abre el detalle con su episodio, y crea un episodio nuevo; los datos vienen de PostgreSQL.
@@ -132,7 +132,7 @@ Cada fase tiene **un titular** (dueño del entregable) y **un relevo** (apoyo ba
 - **Integración:** se cambia el mock de pacientes por la API real; se valida paginado y filtros contra el seed.
 - **Riesgos:** el contrato v0 no calza con lo que la UI necesita (campos, formatos de fecha) → corregir contrato en PR, regenerar fixtures; NO parchear de lado. Es el ensayo general del mecanismo D3.
 
-### Fase 3 — Seguimiento clínico y actividades (3 semanas)
+### Fase 3 — Seguimiento clínico y actividades (3 semanas) 🚧 EN CURSO
 - **Objetivo:** el corazón asistencial: vitals, notas, tareas con estados.
 - **Titular B** (UI de seguimiento y actividades); **relevo A** (endpoints vitals/notes/tasks).
 - **Entregable verificable:** se registran signos vitales y notas en un episodio; se crean/actualizan actividades (PENDING → IN_PROGRESS → COMPLETED); las vencidas aparecen marcadas; todo queda en auditoría.
@@ -141,7 +141,7 @@ Cada fase tiene **un titular** (dueño del entregable) y **un relevo** (apoyo ba
 - **Integración:** flujo manual completo en la UI con datos reales (30 min conjuntos).
 - **Riesgos:** sobrediseño de gráficos o de "planes de cuidado" → recortar a lo imprescindible; care_plans queda para después (anexo §20 lo saca del MVP).
 
-### Fase 4 — Turnos y entrega SBAR (2,5 semanas)
+### Fase 4 — Turnos y entrega SBAR (2,5 semanas) 🚧 EN CURSO
 - **Objetivo:** continuidad del cuidado entre turnos.
 - **Titular A** (turnos, handovers, transacción de pendientes); **relevo B** (Remote Shifts UI).
 - **Entregable verificable:** se registra una entrega de turno con las 4 secciones SBAR, con quién entrega, quién recibe y confirmación; las actividades pendientes se transfieren al equipo entrante.
@@ -150,7 +150,7 @@ Cada fase tiene **un titular** (dueño del entregable) y **un relevo** (apoyo ba
 - **Integración:** demo del handover completo UI→BD→UI.
 - **Riesgos:** el modelo SBAR mal interpretado como campos libres sin estructura → el contrato define los 4 campos obligatorios + metadatos; permiso "recibir turno" distinto de "crear entrega".
 
-### Fase 5 — Integración E2E del flujo demo sin IA (2 semanas)
+### Fase 5 — Integración E2E del flujo demo sin IA (2 semanas) 🚧 EN CURSO (carril A listo)
 - **Objetivo:** el flujo demo §14 corre completo con datos reales del prototipo (sin IA todavía).
 - **Titular B** (depuración de UI, e2e, demo guiada); **relevo A** (bugs de API, seed v2, cierre de episodio).
 - **Entregable verificable:** script/demo guiada: admin registra usuario → paciente → episodio → vitals → actividades → entrega SBAR → (alta simplificada o marcado de cierre de episodio, versión demostrativa).
@@ -159,7 +159,7 @@ Cada fase tiene **un titular** (dueño del entregable) y **un relevo** (apoyo ba
 - **Integración (la ceremonia mayor):** 1–2 sesiones conjuntas de depuración punta a punta. Es la fase con más contacto deliberado: se planificó así a propósito.
 - **Riesgos:** la deuda acumulada de 4 fases estalla aquí → mantener una lista viva de "bugs conocidos" desde la F2; recortar alcance antes que estirar la fase.
 
-### Fase 6 — CardioCare AI (IA-1, sin LLM) (2,5 semanas)
+### Fase 6 — CardioCare AI (IA-1, sin LLM) (2,5 semanas) 🚧 EN CURSO
 - **Objetivo:** asistente de contexto clínico determinista, con fuentes y revisión humana.
 - **Titular A** (servicio FastAPI, proxy, registro de solicitudes IA); **relevo B** (UI CardioCare AI).
 - **Entregable verificable:** un profesional autorizado pide el resumen de un episodio; recibe un borrador estructurado donde cada dato cita su registro fuente; puede aceptar/corregir/descartar; si el servicio IA está caído, el resto de la app funciona igual (RNF-12).
@@ -169,7 +169,7 @@ Cada fase tiene **un titular** (dueño del entregable) y **un relevo** (apoyo ba
 - **Riesgos:** tentación de conectar FastAPI directo a PostgreSQL → prohibido por diseño (anexo §19); el resumen "inventa" algo → la plantilla determinista solo reformatea lo recibido; si un campo no viene, imprime "sin información disponible".
 - **(IA-2 opcional, +2 semanas):** reemplazar el generador por LLM local vía Ollama, mismo contrato de contexto y de salida; solo si IA-1 quedó sólida.
 
-### Fase 7 — Calidad, Docker completo y CI (2 semanas)
+### Fase 7 — Calidad, Docker completo y CI (2 semanas) 🚧 EN CURSO (carril A listo)
 - **Objetivo:** reproducibilidad: `docker compose up` levanta TODO y CI está verde.
 - **Titular B** (Dockerfile y pipeline frontend, limpieza de consola); **relevo A** (Dockerfiles backend/ai, compose con healthchecks, pipeline backend).
 - **Entregable verificable:** en una máquina limpia, `docker compose up` sirve el sistema completo; GitHub Actions ejecuta por carpeta: tests backend, build de los 5 apps Angular, tests frontend, lint.

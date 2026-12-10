@@ -1,10 +1,14 @@
+jwt:
+  secret: ${JWT_SECRET:dev-local-secret-cardiocare-no-produccion}
+  expiration-hours: 8
+
 spring:
   application:
     name: cardiocare-backend
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/cardiocare}
-    username: ${SPRING_DATASOURCE_USERNAME:cardiocare}
-    password: ${SPRING_DATASOURCE_PASSWORD:}
+    username: ${SPRING_DATASOURCE_USERNAME:${POSTGRES_USER:cardiocare}}
+    password: ${SPRING_DATASOURCE_PASSWORD:${POSTGRES_PASSWORD:}}
   flyway:
     enabled: true
     locations: classpath:db/migration
@@ -21,3 +25,10 @@ server:
   # El contrato (contracts/openapi.yaml) sirve todo bajo /api
   servlet:
     context-path: /api
+
+ai:
+  service:
+    # CardioCare AI (FastAPI): el backend arma el contexto y llama por HTTP.
+    # El servicio IA no tiene credenciales de BD (regla dura 5).
+    base-url: ${AI_SERVICE_BASE_URL:http://localhost:8000}
+    timeout-ms: ${AI_SERVICE_TIMEOUT_MS:5000}

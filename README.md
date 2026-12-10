@@ -50,6 +50,19 @@ se contenerizan en la Fase 7 y pasan a Kubernetes local en la Fase 8.
 
 > Si `docker compose` pide permisos: `sudo usermod -aG docker $USER`, cierra sesión y vuelve a entrar.
 
+## Todo el sistema con Docker (Fase 7)
+
+```bash
+cp .env.example .env       # y define POSTGRES_PASSWORD + JWT_SECRET reales
+docker compose up --build  # db + ai + backend con healthchecks; el backend espera a la BD
+```
+
+- Backend: http://localhost:8080/api/actuator/health — Ai: http://localhost:8000/health
+- `GENERATOR_BACKEND=llm` en `.env` activa IA-2; con Ollama en el host, el contenedor la
+  alcanza por `host.docker.internal` (configurado vía `host-gateway` para Linux).
+- CI (GitHub Actions) al push/PR sobre `development` o `main`: tests backend contra
+  PostgreSQL real + tests del servicio IA en Python.
+
 ## Equipo y relevos
 
 Persona **A** (backend/datos, titular de las fases pares desde F0) y Persona **B** (frontend/UX, titular de las impares).
