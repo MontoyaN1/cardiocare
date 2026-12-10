@@ -1,0 +1,27 @@
+<div class="frame">
+  <header class="topbar">
+    <a class="brand" routerLink="/">CardioCare</a>
+    <span class="notice">{{ notice }}</span>
+  </header>
+
+  <div class="body">
+    <nav class="nav" aria-label="Módulos">
+      <ul class="nav__list cc-cluster">
+        <li>
+          <a class="nav__link cc-hit" routerLink="/" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }"
+            >Inicio</a
+          >
+        </li>
+        @for (remote of manifest.remotes(); track remote.name) {
+          <li>
+            <a class="nav__link cc-hit" [routerLink]="['/', remote.path]" routerLinkActive="is-active">{{ remote.label }}</a>
+          </li>
+        }
+      </ul>
+    </nav>
+
+    <main class="content">
+      <router-outlet />
+    </main>
+  </div>
+</div>

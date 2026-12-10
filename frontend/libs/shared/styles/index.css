@@ -1,0 +1,4 @@
+/* Punto de entrada único de estilos compartidos (lo cargan shell y remotes en angular.json). */
+@import './_tokens.css';
+@import './_reset.css';
+@import './_responsive.css';
