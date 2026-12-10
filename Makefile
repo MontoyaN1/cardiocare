@@ -13,7 +13,7 @@ DOCKER ?= $(shell docker info >/dev/null 2>&1 && echo docker || echo "sudo docke
 COMPOSE = $(DOCKER) compose -f infra/docker/docker-compose.yml --env-file .env
 JAR     = backend/target/backend-0.0.1-SNAPSHOT.jar
 
-.PHONY: help db-up db-down db-logs db-ps build test run clean smoke help-estado
+.PHONY: help db-up db-down db-logs db-ps build test run clean smoke help-estado validate-skills sync-skills
 
 help:
 	@echo "db-up        levanta PostgreSQL en contenedor (espera healthy)"
@@ -23,6 +23,9 @@ help:
 	@echo "test         corre los tests del backend"
 	@echo "run          arranca el backend en primer plano ( puerto 8080, /api )"
 	@echo "smoke        build + BD arriba + verifica /api/actuator/health == UP"
+	@echo "validate-skills  valida skills/rules (routing multi-contexto)"
+	@echo "behavior-skills  prueba comportamiento real por skill (tmp auto-limpio)"
+	@echo "sync-skills      copia skills-dsh/ -> .cursor/skills/"
 
 db-up:
 	$(COMPOSE) up -d --wait
@@ -70,3 +73,19 @@ smoke: db-up build
 	done; \
 	curl -s http://localhost:8080/api/actuator/health && echo; \
 	kill $$(cat /tmp/cardiocare.pid) 2>/dev/null || true
+
+# Canonical: skills-dsh/. Mirror for Cursor discovery: .cursor/skills/
+sync-skills:
+	@mkdir -p .cursor/skills
+	@for d in skills-dsh/*/SKILL.md; do \
+	  name=$$(basename $$(dirname $$d)); \
+	  mkdir -p .cursor/skills/$$name; \
+	  cp $$d .cursor/skills/$$name/SKILL.md; \
+	done
+	@echo "synced skills-dsh -> .cursor/skills"
+
+validate-skills:
+	python docs/herramientas/validate_skills.py
+
+behavior-skills:
+	python docs/herramientas/behavior_skills.py

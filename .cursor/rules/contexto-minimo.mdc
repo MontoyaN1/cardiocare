@@ -1,0 +1,13 @@
+---
+description: Protocolo de contexto mínimo del agente CardioCare — leer, enviar y preguntar solo lo necesario.
+alwaysApply: true
+---
+# Contexto mínimo (agente)
+
+Antes de escanear el repo: nombra **fase**, **carril (A/B)** y **artefacto**. Si no puedes, pregunta **una** cosa al usuario.
+
+- Abre **una** skill de dominio por tarea (`.cursor/skills/…` o `skills-dsh/…`, mismo contenido). Protocolo completo: skill `cardiocare-contexto`.
+- Prefiere `Grep`/`Glob`/lecturas parciales. No vuelques `docs/espec_estructurada.txt` ni `PLAN_MAESTRO.md` enteros: solo el § o la fase citada.
+- No toques el carril contrario ni abras sus árboles “por contexto”.
+- A herramientas/subagentes: brief corto (objetivo, paths, no-tocar, hecho). Sin seeds, OpenAPI ni plan completos.
+- Pregunta al usuario solo si bloquea el siguiente paso; no reconfirmes reglas ya en `AGENTS.md`.

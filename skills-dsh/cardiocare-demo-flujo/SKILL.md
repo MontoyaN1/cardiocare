@@ -40,3 +40,5 @@ description: "Ejecutar, verificar o preparar la demo completa de CardioCare (flu
 - Solo dataset ficticio; jamás sugerir "probar con un caso real".
 - Presentarlo como prototipo educativo: no es sistema de producción ni valida decisiones clínicas.
 - Reportar cada paso OK/FALLO con evidencia (respuesta HTTP, captura) y dejar la lista de fallos para la fase de calidad.
+
+Lectura mínima: este skill + README de arranque + guion §14 vía grep. No releer todas las skills de dominio. Protocolo: `cardiocare-contexto`.

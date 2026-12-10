@@ -19,6 +19,14 @@ coverage/
 *.iml
 .DS_Store
 
+# Bitcoding / agente local — no subir al remoto
+# (skills-dsh/ sí puede versionarse para DSH; el espejo de Cursor y el harness no)
+.cursor/skills/
+.skill-behavior-tmp/
+docs/herramientas/validate_skills.py
+docs/herramientas/behavior_skills.py
+docs/herramientas/skills_scenarios.json
+
 # Logs (regla dura 1: sin datos clínicos en logs; aquí solo evitamos commitearlos)
 *.log
 logs/

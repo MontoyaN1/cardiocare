@@ -19,3 +19,7 @@ Antes de actuar sobre cualquier parte de CardioCare:
 6. Al cerrar una tarea: deja el test mínimo y actualiza el estado de la fase en el plan. Al cerrar una fase: ejecuta la verificación del entregable y anota los riesgos materializados.
 
 Checkpoint antes de responder: ¿sabes qué fase es, qué carril eres y qué artifacto del contrato te afecta? Si no, lee antes de proponer.
+
+## Contexto mínimo
+
+Tras este checkpoint, aplica `cardiocare-contexto`: una skill de dominio, lecturas acotadas a la fase/artefacto, sin volcar la espec ni el plan enteros. UI/CSS/responsive → `cardiocare-ui`; Federation → `cardiocare-federation`; backend → `cardiocare-backend`; IA → `cardiocare-ia`.
