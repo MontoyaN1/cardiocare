@@ -1,0 +1,32 @@
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { API_BASE_URL, Episodio, EpisodioNuevo, Paciente, PacienteNuevo } from '@cardiocare/shared';
+import { Observable } from 'rxjs';
+
+export const PATIENTS_URL = `${API_BASE_URL}/patients`;
+export const EPISODES_URL = `${API_BASE_URL}/care-episodes`;
+
+/** Tamaños de página ofrecidos al usuario (el contrato admite 1–100). */
+export const PAGE_SIZES = [5, 10, 20, 50] as const;
+export const DEFAULT_PAGE_SIZE = 10;
+
+/** El contrato deja `sex` como texto libre; se muestra legible sin descartar otros valores. */
+export function sexLabel(value: string | null | undefined): string {
+  if (!value) return '—';
+  const known: Record<string, string> = { F: 'Femenino', M: 'Masculino' };
+  return known[value.toUpperCase()] ?? value;
+}
+
+/** Escrituras del dominio clínico. Las lecturas usan `httpResource` en cada página. */
+@Injectable({ providedIn: 'root' })
+export class ClinicalApi {
+  private readonly http = inject(HttpClient);
+
+  createPatient(body: PacienteNuevo): Observable<Paciente> {
+    return this.http.post<Paciente>(PATIENTS_URL, body);
+  }
+
+  createEpisode(body: EpisodioNuevo): Observable<Episodio> {
+    return this.http.post<Episodio>(EPISODES_URL, body);
+  }
+}

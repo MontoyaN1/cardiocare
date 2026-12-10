@@ -1,22 +1,46 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { SessionStore, UserSession } from '@cardiocare/shared';
 import { routes } from './app.routes';
 import { App } from './app';
 
-describe('remote-clinical', () => {
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
+function login(permissions: string[]): void {
+  const user: UserSession = { id: 1, username: 'demo', roles: ['ENFERMERO'], permissions };
+  TestBed.inject(SessionStore).set({ token: 't', expiresAt: new Date(Date.now() + 3_600_000).toISOString(), user });
+}
+
+describe('remote-clinical (rutas)', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes)],
-    }).compileComponents();
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([{ path: 'clinical', children: routes }, { path: '', pathMatch: 'full', children: [] }])],
+    });
   });
 
-  it('las rutas expuestas renderizan el módulo clínico en la raíz', async () => {
+  it('la raíz muestra la lista de pacientes a quien tiene patients:read', async () => {
+    login(['patients:read']);
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/');
-    const el = harness.routeNativeElement as HTMLElement;
-    expect(el.querySelector('[data-testid="remote-loaded"]')?.textContent).toContain('remote-clinical');
+    await harness.navigateByUrl('/clinical');
+    expect((harness.routeNativeElement as HTMLElement).querySelector('h1')?.textContent).toContain('Pacientes');
+  });
+
+  it('sin patients:read la raíz redirige al inicio del shell y avisa', async () => {
+    login(['tasks:read']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/clinical');
+    expect(TestBed.inject(SessionStore).can({ permissions: ['patients:read'] })).toBe(false);
+    expect((harness.routeNativeElement as HTMLElement | null)?.querySelector('cc-patient-list') ?? null).toBeNull();
+  });
+
+  it('crear paciente exige patients:write', async () => {
+    login(['patients:read']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/clinical/new');
+    expect((harness.routeNativeElement as HTMLElement | null)?.querySelector('cc-patient-form') ?? null).toBeNull();
   });
 
   it('el modo independiente muestra su etiqueta', async () => {

@@ -1,0 +1,16 @@
+:host {
+  display: block;
+}
+
+.head {
+  justify-content: space-between;
+}
+
+.search {
+  align-items: stretch;
+}
+
+.search .cc-input {
+  flex: 1 1 14rem;
+  width: auto;
+}

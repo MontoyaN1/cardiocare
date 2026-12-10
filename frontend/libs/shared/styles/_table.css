@@ -1,0 +1,76 @@
+/*
+ * Tabla ↔ cards por ancho del CONTENEDOR (no del dispositivo).
+ * Uso: <div class="cc-table-wrap"><table class="cc-table"> ... <td data-label="Columna"> ...
+ * Con ancho amplio es una tabla; en contenedores estrechos cada fila pasa a ser una card
+ * y cada celda muestra su `data-label`. El encabezado sigue disponible para lectores de pantalla.
+ */
+.cc-table-wrap {
+  container-type: inline-size;
+}
+
+.cc-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--cc-color-surface);
+}
+
+.cc-table th,
+.cc-table td {
+  padding: var(--cc-space-3) var(--cc-space-fluid-s);
+  border-bottom: var(--cc-border-width) solid var(--cc-color-border);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.cc-table th {
+  color: var(--cc-color-text-muted);
+  font-size: var(--cc-fs-small);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@container (max-width: 40rem) {
+  .cc-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .cc-table,
+  .cc-table tbody,
+  .cc-table tr,
+  .cc-table td {
+    display: block;
+  }
+
+  .cc-table {
+    background: transparent;
+  }
+
+  .cc-table tr {
+    margin-bottom: var(--cc-space-fluid-s);
+    padding: var(--cc-space-2) var(--cc-space-fluid-s);
+    border: var(--cc-border-width) solid var(--cc-color-border);
+    border-radius: var(--cc-radius);
+    background: var(--cc-color-surface);
+    box-shadow: var(--cc-shadow);
+  }
+
+  .cc-table td {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--cc-space-1) var(--cc-space-fluid-s);
+    padding-inline: 0;
+    border-bottom: 0;
+  }
+
+  .cc-table td::before {
+    content: attr(data-label);
+    color: var(--cc-color-text-muted);
+    font-size: var(--cc-fs-small);
+    font-weight: 600;
+  }
+}

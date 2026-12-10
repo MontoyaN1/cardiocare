@@ -1,0 +1,31 @@
+:host {
+  display: block;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  color: var(--cc-color-info);
+}
+
+.head {
+  justify-content: space-between;
+}
+
+/* Datos del paciente: columnas automáticas según el ancho disponible */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--cc-space-fluid-m);
+  margin: 0;
+}
+
+.facts dt {
+  font-size: var(--cc-fs-small);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+}

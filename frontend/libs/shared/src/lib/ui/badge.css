@@ -1,0 +1,33 @@
+:host {
+  display: inline-block;
+}
+
+.badge {
+  --_tone: var(--cc-color-text-muted);
+  display: inline-block;
+  padding: var(--cc-space-1) var(--cc-space-3);
+  border: var(--cc-border-width) solid var(--_tone);
+  border-radius: 999rem;
+  background: var(--cc-color-surface);
+  color: var(--_tone);
+  font-size: var(--cc-fs-small);
+  font-weight: 600;
+  line-height: var(--cc-lh-title);
+  white-space: nowrap;
+}
+
+.badge[data-tone='success'] {
+  --_tone: var(--cc-color-accent);
+}
+
+.badge[data-tone='warning'] {
+  --_tone: var(--cc-color-warning);
+}
+
+.badge[data-tone='danger'] {
+  --_tone: var(--cc-color-danger);
+}
+
+.badge[data-tone='info'] {
+  --_tone: var(--cc-color-info);
+}
