@@ -7,8 +7,10 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
+    "start:all": "node tools/dev-all.mjs",
     "lint:ui": "node tools/lint-ui.mjs",
-    "gate:b0": "node tools/gate-b0.mjs"
+    "gate:b0": "node tools/gate-b0.mjs",
+    "gate:b1": "node tools/gate-b1.mjs"
   },
   "private": true,
   "packageManager": "npm@11.9.0",

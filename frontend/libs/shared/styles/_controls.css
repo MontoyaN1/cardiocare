@@ -1,0 +1,92 @@
+/*
+ * Controles base (botón, campo de formulario, alerta). Fluidos: tamaños en rem/clamp y
+ * objetivos táctiles con --cc-touch-min. Sin breakpoints; los cambios de modo van en @container.
+ */
+.cc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cc-space-2);
+  min-height: var(--cc-touch-min);
+  padding: var(--cc-space-2) var(--cc-space-fluid-m);
+  border: var(--cc-border-width) solid var(--cc-color-border);
+  border-radius: var(--cc-radius);
+  background: var(--cc-color-surface);
+  color: var(--cc-color-text);
+  font: inherit;
+  cursor: pointer;
+  transition: background var(--cc-transition);
+}
+
+.cc-btn:hover:not(:disabled) {
+  background: var(--cc-color-surface-alt);
+}
+
+.cc-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.cc-btn--primary {
+  background: var(--cc-color-accent);
+  border-color: var(--cc-color-accent);
+  color: var(--cc-color-accent-contrast);
+}
+
+.cc-btn--primary:hover:not(:disabled) {
+  background: var(--cc-color-accent);
+  filter: brightness(1.1);
+}
+
+.cc-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-1);
+}
+
+.cc-label {
+  font-size: var(--cc-fs-small);
+  font-weight: 600;
+}
+
+.cc-input {
+  width: 100%;
+  min-height: var(--cc-touch-min);
+  padding: var(--cc-space-2) var(--cc-space-3);
+  border: var(--cc-border-width) solid var(--cc-color-border);
+  border-radius: var(--cc-radius);
+  background: var(--cc-color-surface);
+  color: var(--cc-color-text);
+  font: inherit;
+}
+
+.cc-input[aria-invalid='true'] {
+  border-color: var(--cc-color-danger);
+}
+
+.cc-error {
+  margin: 0;
+  font-size: var(--cc-fs-small);
+  color: var(--cc-color-danger);
+}
+
+.cc-alert {
+  padding: var(--cc-space-3) var(--cc-space-fluid-m);
+  border: var(--cc-border-width) solid var(--cc-color-info);
+  border-radius: var(--cc-radius);
+  background: var(--cc-color-surface);
+  color: var(--cc-color-text);
+}
+
+.cc-alert--warning {
+  border-color: var(--cc-color-warning);
+}
+
+.cc-alert--error {
+  border-color: var(--cc-color-danger);
+}
+
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 0.1875rem solid var(--cc-color-focus);
+  outline-offset: 0.125rem;
+}

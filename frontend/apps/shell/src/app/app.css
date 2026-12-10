@@ -90,3 +90,26 @@
     align-items: stretch;
   }
 }
+
+.session {
+  justify-content: flex-end;
+}
+
+.session__name {
+  font-size: var(--cc-fs-small);
+  font-weight: 600;
+}
+
+.toast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cc-space-fluid-s);
+  margin: var(--cc-space-fluid-s) var(--cc-space-fluid-m) 0;
+}
+
+/* Sin sesión no hay navegación: el contenido ocupa todo el ancho en cualquier contenedor */
+.body--solo {
+  grid-template-columns: minmax(0, 1fr);
+}

@@ -16,6 +16,7 @@ Contexto: Shell en 4200 + Remotes por dominio: clinical 4201, care 4202, shifts 
 5. Carga dinámica de remotes en runtime según lo resuelva el shell (anexo §17.3); el menú del shell se arma de los manifest, no de imports estáticos.
 6. Formularios con Signal Forms; componentes standalone con OnPush; `resource`/`httpResource` para datos asíncronos (estables en Angular 22).
 7. Consumo de datos solo vía tipos derivados de `contracts/openapi.yaml`; sin endpoint real, fixtures con la misma forma (jamás inventar endpoints).
+8. Rutas del shell con `loadChildren` de un remote se protegen con **`canMatch`** (`permissionMatch`), no `canActivate`: este corre después de cargar el remote, así que el código de un módulo no autorizado igual se descargaría. Verificado en navegador (B-1).
 
 ## Checklist al agregar o depurar un remote
 

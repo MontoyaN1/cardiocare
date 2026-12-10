@@ -18,6 +18,16 @@ describe('rutas del shell', () => {
     }
   });
 
+  it('toda ruta de remote usa canMatch (antes de descargar el remote); inicio y login tienen su guard', () => {
+    for (const def of REMOTE_DEFINITIONS) {
+      const route = routes.find((r) => r.path === def.path)!;
+      expect(route.canMatch?.length, def.path).toBe(1);
+      expect(route.canActivate, `${def.path} no debe depender de canActivate`).toBeUndefined();
+    }
+    expect(routes.find((r) => r.path === '')?.canActivate?.length).toBe(1);
+    expect(routes.find((r) => r.path === 'login')?.canActivate?.length).toBe(1);
+  });
+
   it('carga las rutas del remote en runtime', async () => {
     const remoteRoutes = [{ path: '' }];
     vi.mocked(loadRemoteModule).mockResolvedValue({ routes: remoteRoutes });
