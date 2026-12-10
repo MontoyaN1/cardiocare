@@ -58,7 +58,7 @@ jobs:
         with:
           python-version: "3.14"
       - name: Instalar dependencias
-        run: pip install -r ai/requirements.txt
+        run: pip install -r ai/requirements.txt pytest
       - name: Tests servicio IA
         working-directory: ai
         run: pytest -q
