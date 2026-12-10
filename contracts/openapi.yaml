@@ -222,7 +222,7 @@ paths:
             $ref: '#/components/schemas/EstadoTarea'
         - name: overdue
           in: query
-          description: true filtra solo actividades vencidas (RF-12: con dueDate pasada y aún no COMPLETED)
+          description: "true filtra solo actividades vencidas (RF-12: con dueDate pasada y aún no COMPLETED)"
           schema:
             type: boolean
         - $ref: '#/components/parameters/Pagina'
@@ -256,7 +256,7 @@ paths:
   /tasks/{id}/status:
     patch:
       tags: [tasks]
-      summary: Actualiza el estado de una actividad (RF-11: PENDING → IN_PROGRESS → COMPLETED)
+      summary: "Actualiza el estado de una actividad (RF-11: PENDING → IN_PROGRESS → COMPLETED)"
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
