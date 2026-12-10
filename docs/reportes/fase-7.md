@@ -19,7 +19,7 @@
 - Suite backend: **36/36** con JaCoCo activo (sin interferir en la ejecución de tests).
 - Servicio IA: **4/4** (`pytest` local contra el venv).
 - Sintaxis validada de `docker-compose.yml` y del workflow (yaml.safe_load).
-- **CI en GitHub Actions:** verde tras el push de este commit (job backend 36/36 + job ai 4/4).
+- **CI en GitHub Actions — verde (run 48634118676):** job `backend` (36/36 contra PostgreSQL real + FastAPI viva) y job `ai` (4/4). Primer run falló en `ai` (exit 127): `pytest` no iba en el `pip install` del workflow — corregido.
 - **Pendiente deliberado:** `docker build` / `docker compose up` no se ejecutaron en este equipo (docker CLI requiere sudo interactivo, no disponible en el shell). Los Dockerfiles siguen los patrones estándar multi-stage; la verificación real del `compose up` limpio es la "prueba del amigo" que hace B en la ceremonia de integración (con el README actualizado como guion).
 
 ## Decisiones y hallazgos
@@ -27,7 +27,8 @@
 1. **Cache de capas:** en ambos Dockerfiles la instalación de dependencias va antes del copiado del código; el rebuild del día a día solo reconstruye la capa del código.
 2. **Los tests F6 necesitan CardioCare AI viva:** en CI se levanta uvicorn antes de `mvnw test` (mismo requisito que local con `make ai-up`). Alternativa descartada: excluir los tests F6 en CI con `@EnabledIfEnvironmentVariable` — ocultaría el requisito real.
 3. **Healthchecks con herramientas nativas:** la imagen IA usa urllib (slim no trae curl); el backend instala curl en el runtime porque el JRE no trae herramienta de HTTP.
-4. **Los permisos de workflow:** `development` había quitado `.github/workflows` porque el token de git carecía del scope `workflow`; el push de este PR/carril lo re-añade — si falla, correr `gh auth refresh -s workflow`.
+4. **Los permisos de workflow:** `development` había quitado `.github/workflows` porque el token de git carecía del scope `workflow`; el push de este carril lo re-añade tras `gh auth refresh -s workflow`. `workflow_dispatch` permite disparar el CI a mano para la demo.
+5. **El pipeline se verifica ejecutándolo:** la primera corrida real detectó el faltante de `pytest` en CI (invisible localmente, donde estaba instalado a mano). Verde declarado solo con corrida real.
 
 ## Qué falta para cerrar la fase (titular B)
 
