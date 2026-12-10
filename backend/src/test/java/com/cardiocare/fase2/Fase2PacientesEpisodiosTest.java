@@ -72,7 +72,8 @@ class Fase2PacientesEpisodiosTest {
     void listaPacientes_contieneSeedPaginada() throws Exception {
         mvc.perform(get("/patients").header("Authorization", bearer()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(2))
+                // 2 del seed v0 + 1 del dataset demo v2 (V15, fase 5)
+                .andExpect(jsonPath("$.totalElements").value(3))
                 .andExpect(jsonPath("$.content[0].firstName").value("Ana María"))
                 .andExpect(jsonPath("$.content[0].documentNumber").value("1000000001"));
     }

@@ -67,4 +67,10 @@ public class CareEpisode {
     public Instant getCreatedAt() {
         return createdAt;
     }
+
+    /** Cierre del episodio por alta autorizada; único camino hacia CLOSED. */
+    public void cerrar(Instant dischargeDate) {
+        this.dischargeDate = dischargeDate;
+        this.status = "CLOSED";
+    }
 }

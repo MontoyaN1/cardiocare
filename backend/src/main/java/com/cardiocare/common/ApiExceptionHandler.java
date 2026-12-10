@@ -44,6 +44,14 @@ public class ApiExceptionHandler {
         return of(HttpStatus.BAD_REQUEST, "cuerpo de la solicitud inválido");
     }
 
+    /** Denegación de método (@PreAuthorize): usuario autenticado → 403, no 401.
+     * Sin este mapper la excepción llega al error dispatch con el contexto ya
+     * vacío y el entryPoint responde 401, contradiciendo el contrato. */
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    ProblemDetail denied(org.springframework.security.access.AccessDeniedException ex) {
+        return of(HttpStatus.FORBIDDEN, "permiso insuficiente");
+    }
+
     private ProblemDetail of(HttpStatus status, String message) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, message);
         problem.setTitle(status.getReasonPhrase());

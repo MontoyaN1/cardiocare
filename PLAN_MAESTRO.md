@@ -150,7 +150,7 @@ Cada fase tiene **un titular** (dueño del entregable) y **un relevo** (apoyo ba
 - **Integración:** demo del handover completo UI→BD→UI.
 - **Riesgos:** el modelo SBAR mal interpretado como campos libres sin estructura → el contrato define los 4 campos obligatorios + metadatos; permiso "recibir turno" distinto de "crear entrega".
 
-### Fase 5 — Integración E2E del flujo demo sin IA (2 semanas)
+### Fase 5 — Integración E2E del flujo demo sin IA (2 semanas) 🚧 EN CURSO (carril A listo)
 - **Objetivo:** el flujo demo §14 corre completo con datos reales del prototipo (sin IA todavía).
 - **Titular B** (depuración de UI, e2e, demo guiada); **relevo A** (bugs de API, seed v2, cierre de episodio).
 - **Entregable verificable:** script/demo guiada: admin registra usuario → paciente → episodio → vitals → actividades → entrega SBAR → (alta simplificada o marcado de cierre de episodio, versión demostrativa).
