@@ -80,9 +80,10 @@ export async function clinicalApiChecks(token) {
     const p0 = await (await get('/patients?page=0&size=2')).json();
     const p1 = await (await get('/patients?page=1&size=2')).json();
     if (p0.content.length !== 2) return `pagina 0 con ${p0.content.length} elementos`;
-    if (p1.content.length !== p0.totalElements - 2) return `pagina 1 con ${p1.content.length}, esperado ${p0.totalElements - 2}`;
+    const expected = Math.min(2, p0.totalElements - 2); // con mas de 4 pacientes la pagina 1 tambien trae 2
+    if (p1.content.length !== expected) return `pagina 1 con ${p1.content.length}, esperado ${expected}`;
     const ids = new Set([...p0.content, ...p1.content].map((p) => p.id));
-    return ids.size === p0.totalElements || 'pacientes repetidos o faltantes entre paginas';
+    return ids.size === 2 + expected || 'pacientes repetidos entre paginas';
   });
 
   await checkFn('G-clin-busqueda', 'q=Pedro devuelve solo coincidencias; q sin coincidencias devuelve 0', async () => {
