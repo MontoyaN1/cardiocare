@@ -238,3 +238,113 @@ export async function careApiChecks(token) {
     return bad.status === 400 || `POST sin titulo: esperado 400, recibido ${bad.status}`;
   });
 }
+/**
+ * Turnos y entregas SBAR reales (B-4). Escrituras que el servidor DEBE rechazar no dejan datos.
+ * El flujo feliz (entrega por enfermera1 -> confirmada por admin) SI deja datos ficticios: 1 actividad
+ * completada y 2 entregas confirmadas por ejecucion, para no dejar entregas pendientes sueltas.
+ */
+export async function shiftsApiChecks(adminToken) {
+  const asAdmin = { Authorization: `Bearer ${adminToken}` };
+  const nurseLogin = await (await login('enfermera1', 'enfermera123')).json();
+  const adminLogin = await (await login('admin', 'admin123')).json();
+  const asNurse = { Authorization: `Bearer ${nurseLogin.token}` };
+  const call = (headers) => (method, path, body) =>
+    fetch(`${API}${path}`, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const admin = call(asAdmin);
+  const nurse = call(asNurse);
+  const sbar = { situation: 'Situacion ficticia', background: 'Antecedentes ficticios', assessment: 'Evaluacion ficticia', recommendation: 'Recomendacion ficticia' };
+
+  await checkFn('G-shifts-lista', 'GET /shifts devuelve turnos con asignaciones {userId}', async () => {
+    const res = await admin('GET', '/shifts?size=50');
+    if (res.status !== 200) return `esperado 200, recibido ${res.status}`;
+    const b = await res.json();
+    if (b.totalElements < 1) return 'sin turnos sembrados';
+    return b.content.every((s) => s.name && s.startsAt && s.endsAt && Array.isArray(s.assignments ?? [])) || 'turno con forma distinta al contrato';
+  });
+
+  await checkFn('G-shifts-validacion', 'turno con fin <= inicio: 400; asignar a quien ya esta asignado: 409 (sin escribir)', async () => {
+    const before = (await (await admin('GET', '/shifts?size=1')).json()).totalElements;
+    const bad = await admin('POST', '/shifts', { name: 'Turno invalido', startsAt: '2030-01-02T08:00:00Z', endsAt: '2030-01-02T08:00:00Z' });
+    if (bad.status !== 400) return `horarios invalidos: esperado 400, recibido ${bad.status}`;
+    const after = (await (await admin('GET', '/shifts?size=1')).json()).totalElements;
+    if (after !== before) return `se creo un turno invalido (${before} -> ${after})`;
+    const shifts = await (await admin('GET', '/shifts?size=50')).json();
+    const withPeople = shifts.content.find((s) => (s.assignments ?? []).length > 0);
+    if (!withPeople) return 'no hay turno con asignaciones en el seed';
+    const dup = await admin('POST', `/shifts/${withPeople.id}/assignments`, { userId: withPeople.assignments[0].userId });
+    if (dup.status !== 409) return `asignacion duplicada: esperado 409, recibido ${dup.status}`;
+    return (dup.headers.get('content-type') ?? '').includes('problem+json') || '409 sin problem+json';
+  });
+
+  await checkFn('G-shifts-sbar-obligatorio', 'entrega sin alguna de las 4 secciones SBAR: 400 y no se guarda', async () => {
+    const before = (await (await admin('GET', '/shift-handovers?size=1')).json()).totalElements;
+    const bad = [];
+    for (const key of Object.keys(sbar)) {
+      for (const empty of [undefined, '']) {
+        const body = { episodeId: 4, ...sbar, [key]: empty };
+        const res = await nurse('POST', '/shift-handovers', body);
+        if (res.status !== 400) bad.push(`${key}=${JSON.stringify(empty)} -> ${res.status}`);
+      }
+    }
+    if (bad.length) return `no rechazadas: ${bad.join(', ')}`;
+    const after = (await (await admin('GET', '/shift-handovers?size=1')).json()).totalElements;
+    return after === before || `se guardaron entregas (${before} -> ${after})`;
+  });
+
+  await checkFn('G-shifts-confirmar-401', 'confirmar sin token: 401; entrega inexistente: 404', async () => {
+    const none = await fetch(`${API}/shift-handovers/1/confirm`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ receivedBy: 1 }) });
+    if (none.status !== 401) return `sin token: esperado 401, recibido ${none.status}`;
+    const missing = await admin('POST', '/shift-handovers/999999/confirm', { receivedBy: adminLogin.user.id });
+    return missing.status === 404 || `inexistente: esperado 404, recibido ${missing.status}`;
+  });
+
+  await checkFn('G-shifts-flujo', 'entrega creada por enfermera1 y confirmada por admin (usuarios distintos): pendientes transferidas y 2.a confirmacion 409', async () => {
+    // Episodio activo sin actividades pendientes, para no alterar las del seed.
+    const episodes = (await (await admin('GET', '/care-episodes?size=100')).json()).content.filter((e) => e.status === 'ACTIVE');
+    const pending = (await (await admin('GET', '/tasks?status=PENDING&size=100')).json()).content;
+    const episode = episodes.find((e) => !pending.some((t) => t.episodeId === e.id));
+    if (!episode) return 'no hay un episodio activo sin actividades pendientes para la prueba';
+
+    const task = await (await admin('POST', '/tasks', { episodeId: episode.id, title: 'Actividad ficticia de la compuerta B-4' })).json();
+    if (!task.id) return 'no se pudo crear la actividad de prueba';
+
+    const created = await nurse('POST', '/shift-handovers', { episodeId: episode.id, ...sbar });
+    if (created.status !== 201) return `crear entrega: esperado 201, recibido ${created.status}`;
+    const handover = await created.json();
+    if (handover.receivedAt || handover.receivedBy) return 'la entrega nueva debe quedar pendiente de recepcion';
+    if (handover.deliveredBy !== nurseLogin.user.id) return `deliveredBy ${handover.deliveredBy} != enfermera1 (${nurseLogin.user.id})`;
+
+    const confirm = await admin('POST', `/shift-handovers/${handover.id}/confirm`, { receivedBy: adminLogin.user.id });
+    if (confirm.status !== 200) return `confirmar: esperado 200, recibido ${confirm.status}`;
+    const done = await confirm.json();
+    if (done.receivedBy !== adminLogin.user.id || !done.receivedAt) return 'la entrega confirmada no refleja a quien recibe';
+    if (done.receivedBy === done.deliveredBy) return 'entrega y recepcion con el mismo usuario';
+
+    const after = (await (await admin('GET', `/tasks?episodeId=${episode.id}&status=PENDING&size=100`)).json()).content;
+    const mine = after.find((t) => t.id === task.id);
+    if (!mine) return 'la actividad pendiente desaparecio tras confirmar (regla: no desaparecen)';
+    if (mine.assigneeId !== adminLogin.user.id) return `la pendiente no se transfirio a quien recibe (assigneeId=${mine.assigneeId})`;
+
+    const again = await admin('POST', `/shift-handovers/${handover.id}/confirm`, { receivedBy: adminLogin.user.id });
+    if (again.status !== 409) return `2.a confirmacion: esperado 409, recibido ${again.status}`;
+    if (!(again.headers.get('content-type') ?? '').includes('problem+json')) return '409 sin problem+json';
+
+    // Limpieza: deja la actividad de prueba completada (no hay borrado).
+    await admin('PATCH', `/tasks/${task.id}/status`, { status: 'IN_PROGRESS' });
+    await admin('PATCH', `/tasks/${task.id}/status`, { status: 'COMPLETED' });
+    return true;
+  });
+
+  await knownDeviation('G-shifts-identidad', 'confirmar con receivedBy distinto al usuario autenticado: el backend lo rechaza (identidad verificada en backend)', async () => {
+    const episodes = (await (await admin('GET', '/care-episodes?size=100')).json()).content.filter((e) => e.status === 'ACTIVE');
+    const pending = (await (await admin('GET', '/tasks?status=PENDING&size=100')).json()).content;
+    const episode = episodes.find((e) => !pending.some((t) => t.episodeId === e.id));
+    if (!episode) return 'no hay un episodio activo sin actividades pendientes para la prueba';
+    const handover = await (await nurse('POST', '/shift-handovers', { episodeId: episode.id, ...sbar })).json();
+    // admin intenta confirmar diciendo que recibe enfermera1.
+    const spoof = await admin('POST', `/shift-handovers/${handover.id}/confirm`, { receivedBy: nurseLogin.user.id });
+    // Limpieza: si el intento fue rechazado, la entrega sigue pendiente y se confirma bien para no dejarla suelta.
+    if (!spoof.ok) await admin('POST', `/shift-handovers/${handover.id}/confirm`, { receivedBy: adminLogin.user.id });
+    return !spoof.ok || `el servidor acepto (${spoof.status}) que admin confirme a nombre de otro usuario; el contrato dice que la identidad se verifica en backend`;
+  });
+}

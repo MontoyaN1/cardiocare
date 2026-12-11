@@ -1,0 +1,34 @@
+:host {
+  display: block;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--cc-space-fluid-m);
+}
+
+.shifts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--cc-card-min)), 1fr));
+  gap: var(--cc-space-fluid-m);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.head {
+  justify-content: space-between;
+}
+
+.label {
+  margin: 0 0 var(--cc-space-2);
+  font-size: var(--cc-fs-small);
+  color: var(--cc-color-text-muted);
+}
+
+.people {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

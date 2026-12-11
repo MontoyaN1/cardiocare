@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
+import { permissionGuard } from '@cardiocare/shared';
 import { AdminHome } from './admin-home';
 
-/** Rutas del dominio clínico. El shell las monta bajo `/clinical`; en modo independiente van en la raíz. */
-export const routes: Routes = [{ path: '', component: AdminHome }];
+/** Rutas de administración; el shell las monta bajo /admin y solo para el rol ADMIN. */
+export const routes: Routes = [{ path: '', component: AdminHome, canActivate: [permissionGuard({ roles: ['ADMIN'] })] }];

@@ -1,14 +1,39 @@
 :host {
   display: block;
-  container-type: inline-size;
 }
 
-.badge {
-  display: inline-block;
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--cc-space-fluid-m);
   margin: 0;
-  padding: var(--cc-space-1) var(--cc-space-3);
-  border-radius: var(--cc-radius);
-  background: var(--cc-color-surface-alt);
-  color: var(--cc-color-info);
+}
+
+.facts dt {
   font-size: var(--cc-fs-small);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--cc-space-fluid-m);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.module {
+  margin: 0 0 var(--cc-space-2);
+  font-size: var(--cc-fs-body);
+}
+
+.perms {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }

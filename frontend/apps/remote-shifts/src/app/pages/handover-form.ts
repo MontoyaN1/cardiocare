@@ -1,0 +1,135 @@
+import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FieldTree, form, FormField, maxLength, required, submit, validate } from '@angular/forms/signals';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Field, formatDateTime, NoticeService, PaginaEpisodios, SessionStore } from '@cardiocare/shared';
+import { EPISODES_URL, SBAR_SECTIONS, SbarKey, ShiftsApi } from '../data/shifts.api';
+
+export const SBAR_MAX_LENGTH = 4000;
+
+function saveErrorMessage(error: unknown): string {
+  if (error instanceof HttpErrorResponse) {
+    if (error.status === 0) return 'No se pudo contactar el servidor.';
+    if (error.status === 400) return 'Revisa las 4 secciones SBAR: todas son obligatorias.';
+    if (error.status === 403) return 'No tienes permiso para preparar entregas de turno.';
+    if (error.status === 404) return 'El episodio no existe.';
+  }
+  return 'No se pudo registrar la entrega. Inténtalo de nuevo.';
+}
+
+/** Prepara una entrega de turno con las 4 secciones SBAR obligatorias (RF-13). */
+@Component({
+  selector: 'cc-handover-form',
+  imports: [FormField, Field, RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: './handover-form.css',
+  template: `
+    <section class="cc-stack">
+      <h1 class="cc-title">Nueva entrega de turno</h1>
+      <p class="cc-muted">Cada sección es obligatoria. La entrega queda pendiente hasta que otro profesional confirme la recepción.</p>
+
+      <form class="cc-card cc-stack" novalidate (submit)="onSubmit($event)">
+        @if (episodes.hasValue() && activeEpisodes().length > 0) {
+          <cc-field label="Episodio" inputId="ho-episode" [required]="true" [error]="error(f.episodeId)">
+            <select id="ho-episode" class="cc-input" [formField]="f.episodeId" [attr.aria-invalid]="!!error(f.episodeId)">
+              <option value="">Selecciona un episodio</option>
+              @for (e of activeEpisodes(); track e.id) {
+                <option [value]="'' + e.id">Episodio #{{ e.id }} · ingreso {{ dateTime(e.admissionDate) }}</option>
+              }
+            </select>
+          </cc-field>
+        } @else {
+          <cc-field label="Episodio (identificador)" inputId="ho-episode" [required]="true" [error]="error(f.episodeId)">
+            <input id="ho-episode" class="cc-input" inputmode="numeric" autocomplete="off" [formField]="f.episodeId" [attr.aria-invalid]="!!error(f.episodeId)" />
+          </cc-field>
+        }
+
+        @for (s of sections; track s.key) {
+          <cc-field [label]="s.letter + ' — ' + s.title" [inputId]="'ho-' + s.key" [hint]="s.hint" [required]="true" [error]="error(f[s.key])">
+            <textarea [id]="'ho-' + s.key" class="cc-input" rows="3" [formField]="f[s.key]" [attr.aria-invalid]="!!error(f[s.key])"></textarea>
+          </cc-field>
+        }
+
+        @if (formError()) {
+          <p class="cc-alert cc-alert--error" role="alert" data-testid="handover-error">{{ formError() }}</p>
+        }
+
+        <div class="actions cc-cluster">
+          <button class="cc-btn cc-btn--primary cc-hit" type="submit" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Registrar entrega' }}</button>
+          <a class="cc-btn cc-hit" routerLink="..">Cancelar</a>
+        </div>
+      </form>
+    </section>
+  `,
+})
+export class HandoverForm {
+  private readonly api = inject(ShiftsApi);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly notice = inject(NoticeService);
+  private readonly session = inject(SessionStore);
+
+  protected readonly sections = SBAR_SECTIONS;
+  protected readonly dateTime = formatDateTime;
+
+  // Con `episodes:read` se ofrece una lista; sin él (p. ej. enfermería) se pide el identificador.
+  protected readonly episodes = httpResource<PaginaEpisodios>(() =>
+    this.session.can({ permissions: ['episodes:read'] }) ? { url: EPISODES_URL, params: { size: 100 } } : undefined,
+  );
+  protected readonly activeEpisodes = computed(() => (this.episodes.hasValue() ? this.episodes.value().content.filter((e) => e.status === 'ACTIVE') : []));
+
+  protected readonly model = signal<Record<'episodeId' | SbarKey, string>>({
+    episodeId: '',
+    situation: '',
+    background: '',
+    assessment: '',
+    recommendation: '',
+  });
+  protected readonly f = form(this.model, (p) => {
+    required(p.episodeId, { message: 'Indica el episodio.' });
+    validate(p.episodeId, ({ value }) =>
+      value().trim() !== '' && !/^[1-9]\d*$/.test(value().trim()) ? { kind: 'id', message: 'Debe ser un número entero positivo.' } : undefined,
+    );
+    for (const s of SBAR_SECTIONS) {
+      required(p[s.key], { message: `Completa la sección ${s.title}.` });
+      maxLength(p[s.key], SBAR_MAX_LENGTH, { message: `Máximo ${SBAR_MAX_LENGTH} caracteres.` });
+      validate(p[s.key], ({ value }) => (value().trim() === '' ? { kind: 'blank', message: `Completa la sección ${s.title}.` } : undefined));
+    }
+  });
+
+  protected readonly saving = signal(false);
+  protected readonly formError = signal('');
+
+  protected error(field: FieldTree<string>): string | null {
+    const state = field();
+    return state.touched() ? (state.errors()[0]?.message ?? null) : null;
+  }
+
+  protected onSubmit(event: Event): void {
+    event.preventDefault();
+    void submit(this.f, async () => {
+      this.formError.set('');
+      this.saving.set(true);
+      try {
+        const m = this.model();
+        await new Promise<void>((resolve, reject) =>
+          this.api
+            .createHandover({
+              episodeId: Number(m.episodeId.trim()),
+              situation: m.situation.trim(),
+              background: m.background.trim(),
+              assessment: m.assessment.trim(),
+              recommendation: m.recommendation.trim(),
+            })
+            .subscribe({ next: () => resolve(), error: reject }),
+        );
+        this.notice.show('Entrega registrada; queda pendiente de confirmación de recepción.', 'info');
+        await this.router.navigate(['..'], { relativeTo: this.route });
+      } catch (error) {
+        this.formError.set(saveErrorMessage(error));
+      } finally {
+        this.saving.set(false);
+      }
+    });
+  }
+}

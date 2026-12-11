@@ -1,0 +1,24 @@
+:host {
+  display: block;
+}
+
+.head {
+  justify-content: space-between;
+}
+
+.filter {
+  align-items: end;
+}
+
+.filter .cc-input {
+  inline-size: auto;
+  min-inline-size: 10rem;
+}
+
+.list {
+  display: grid;
+  gap: var(--cc-space-fluid-m);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

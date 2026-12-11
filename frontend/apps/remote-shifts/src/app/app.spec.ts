@@ -1,22 +1,53 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from './app.routes';
 import { App } from './app';
+import { fakeShift, isGet, loginWith, nextMatch, page, settle } from './shifts.testing';
 
-describe('remote-shifts', () => {
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [App],
-      providers: [provideRouter(routes)],
-    }).compileComponents();
+function configure() {
+  sessionStorage.clear();
+  TestBed.configureTestingModule({
+    imports: [App],
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      // El shell monta las rutas bajo /shifts; la raíz neutra imita su inicio (destino de las redirecciones de los guards).
+      provideRouter([{ path: 'shifts', children: routes }, { path: '', pathMatch: 'full', children: [] }]),
+    ],
+  });
+}
+
+describe('remote-shifts (rutas)', () => {
+  beforeEach(configure);
+
+  it('la raíz muestra los turnos a quien tiene shifts:read, con navegación por permisos', async () => {
+    loginWith(['shifts:read', 'handovers:read']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/shifts');
+    const http = TestBed.inject(HttpTestingController);
+    (await nextMatch(harness.fixture, http, isGet('/api/shifts'))).flush(page([fakeShift(1)]));
+    await settle(harness.fixture);
+    const el = harness.routeNativeElement as HTMLElement;
+    expect(el.querySelector('cc-shift-list')).not.toBeNull();
+    expect(Array.from(el.querySelectorAll('nav a')).map((a) => a.textContent?.trim())).toEqual(['Turnos', 'Entregas de turno']);
   });
 
-  it('las rutas expuestas renderizan el módulo de turnos en la raíz', async () => {
+  it('sin shifts:read no se muestra la lista de turnos', async () => {
+    loginWith(['handovers:read']);
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/');
-    const el = harness.routeNativeElement as HTMLElement;
-    expect(el.querySelector('[data-testid="remote-loaded"]')?.textContent).toContain('remote-shifts');
+    await harness.navigateByUrl('/shifts');
+    const el = harness.routeNativeElement as HTMLElement | null;
+    expect(el?.querySelector('cc-shift-list') ?? null).toBeNull();
+  });
+
+  it('crear entrega exige handovers:write', async () => {
+    loginWith(['handovers:read']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/shifts/handovers/new');
+    expect((harness.routeNativeElement as HTMLElement | null)?.querySelector('cc-handover-form') ?? null).toBeNull();
   });
 
   it('el modo independiente muestra su etiqueta', async () => {
