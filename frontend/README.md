@@ -35,6 +35,17 @@ arrancar con URLs absolutas a partir de `PUBLIC_BASE_URL` (por defecto `http://l
 `npm run gate:b7` levanta ese sistema en un proyecto aislado (`cc-b7`, BD nueva), comprueba federation, proxy y API, corre el
 E2E contra los contenedores y lo baja con sus volúmenes.
 
+## Kubernetes local (kind)
+
+Requiere [kind](https://kind.sigs.k8s.io/) y `kubectl`. Manifiestos en `infra/k8s/` (Ingress + frontend con `PUBLIC_BASE_URL` absoluto).
+
+```bash
+npm run k8s:up     # cluster kind, Ingress, imágenes, Secret desde .env, Deployments
+# abrir http://localhost
+npm run gate:b8    # federation detrás del Ingress + demo §14 en el clúster
+npm run k8s:down   # elimina el cluster kind
+```
+
 ## CI
 
 El job `frontend` de `.github/workflows/ci.yml` ejecuta: `npm ci`, lint de UI, build de shell y 4 remotes, tests unitarios de

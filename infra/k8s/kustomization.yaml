@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: cardiocare
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - db.yaml
+  - ai.yaml
+  - backend.yaml
+  - frontend.yaml
+  - ingress.yaml
+# El Secret cardiocare-secrets NO se versiona: lo crea tools/k8s-up.mjs a partir de .env

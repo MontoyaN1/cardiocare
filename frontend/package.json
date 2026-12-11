@@ -17,7 +17,10 @@
     "gate:b5": "node tools/gate-b5.mjs",
     "e2e": "playwright test",
     "gate:b6": "node tools/gate-b6.mjs",
-    "gate:b7": "node tools/gate-b7.mjs"
+    "gate:b7": "node tools/gate-b7.mjs",
+    "gate:b8": "node tools/gate-b8.mjs",
+    "k8s:up": "node tools/k8s-up.mjs",
+    "k8s:down": "node tools/k8s-down.mjs"
   },
   "private": true,
   "packageManager": "npm@11.9.0",

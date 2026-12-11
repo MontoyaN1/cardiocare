@@ -1,0 +1,53 @@
+# CardioCare AI (FastAPI). Imagen local: cardiocare-ai:local (cargada en kind).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai
+  namespace: cardiocare
+  labels:
+    app: ai
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ai
+  template:
+    metadata:
+      labels:
+        app: ai
+    spec:
+      containers:
+        - name: ai
+          image: cardiocare-ai:local
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8000
+              name: http
+          env:
+            - name: GENERATOR_BACKEND
+              value: templates
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai
+  namespace: cardiocare
+spec:
+  selector:
+    app: ai
+  ports:
+    - port: 8000
+      targetPort: http
+      name: http

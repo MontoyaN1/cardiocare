@@ -40,8 +40,10 @@ async function findAcrossPages(page: Page, target: Locator): Promise<void> {
   }
 }
 
+const k8s = process.env['CC_RUNTIME'] === 'k8s';
+
 function aiContainer(): string {
-  // Servicio "ai" del proyecto compose en marcha (cc-gate, cc-b7, cardiocare...), esté detenido o no.
+  // Servicio "ai" del proyecto compose en marcha (cc-gate, cc-b7...), esté detenido o no.
   // CC_COMPOSE_PROJECT (opcional) fija el proyecto cuando conviven varios (p. ej. detenidos).
   const project = process.env['CC_COMPOSE_PROJECT'];
   const projectFilter = project ? ` --filter "label=com.docker.compose.project=${project}"` : '';
@@ -52,7 +54,29 @@ function aiContainer(): string {
   return name;
 }
 
+function stopAi(): void {
+  if (k8s) {
+    execSync('kubectl -n cardiocare scale deployment/ai --replicas=0', { stdio: 'ignore' });
+    for (let i = 0; i < 40; i++) {
+      const ready = execSync('kubectl -n cardiocare get deploy ai -o jsonpath="{.status.readyReplicas}"', { encoding: 'utf8' }).trim();
+      const pods = execSync('kubectl -n cardiocare get pods -l app=ai --field-selector=status.phase=Running -o name', {
+        encoding: 'utf8',
+      }).trim();
+      if ((!ready || ready === '0') && !pods) break;
+      execSync('node -e "setTimeout(()=>{},1000)"');
+    }
+    execSync('node -e "setTimeout(()=>{},1500)"');
+    return;
+  }
+  execSync(`docker stop ${aiContainer()}`, { stdio: 'ignore' });
+}
+
 function startAi(): void {
+  if (k8s) {
+    execSync('kubectl -n cardiocare scale deployment/ai --replicas=1', { stdio: 'ignore' });
+    execSync('kubectl -n cardiocare rollout status deployment/ai --timeout=180s', { stdio: 'ignore' });
+    return;
+  }
   const name = aiContainer();
   execSync(`docker start ${name}`, { stdio: 'ignore' });
   for (let i = 0; i < 40; i++) {
@@ -185,8 +209,7 @@ test('6. Entrega de turno SBAR: enfermería entrega, otro usuario confirma y ve 
 });
 
 test('7. Resiliencia: con la IA detenida la app sigue operando y el resumen falla con mensaje claro', async () => {
-  const name = aiContainer();
-  execSync(`docker stop ${name}`, { stdio: 'ignore' });
+  stopAi();
   try {
     await nurse.goto(`/care/episodes/${episodeId}`);
     await nurse.getByRole('button', { name: 'Generar borrador' }).click();

@@ -4,10 +4,13 @@ import { execSync } from 'node:child_process';
 import { checkFn, knownDeviation } from './gate-common.mjs';
 import { SHELL_PORT } from './gate-steps.mjs';
 
-export const API = `http://localhost:${SHELL_PORT}/api`;
+/** Base de la API (lazy: lee `CC_API_BASE` en cada llamada). Por defecto el proxy del shell; en K8s: `CC_API_BASE=http://localhost/api`. */
+export function apiBase() {
+  return process.env.CC_API_BASE || `http://localhost:${SHELL_PORT}/api`;
+}
 
 export async function login(username, password) {
-  return fetch(`${API}/auth/login`, {
+  return fetch(`${apiBase()}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, password }),
@@ -17,7 +20,7 @@ export async function login(username, password) {
 /** Seguridad de sesion (B-1). Devuelve el token de admin para chequeos posteriores. */
 export async function authApiChecks() {
   await checkFn('G-api-proxy', 'el proxy /api del shell llega al backend real (actuator UP)', async () => {
-    const res = await fetch(`${API}/actuator/health`).catch(() => null);
+    const res = await fetch(`${apiBase()}/actuator/health`).catch(() => null);
     if (!res) return 'backend no disponible en :8080 (levantar db + backend antes de la compuerta)';
     const body = JSON.parse(await res.text());
     return body.status === 'UP' || `health = ${body.status}`;
@@ -40,14 +43,14 @@ export async function authApiChecks() {
   });
 
   await checkFn('G-api-me', '/auth/me con token valido devuelve la sesion', async () => {
-    const res = await fetch(`${API}/auth/me`, { headers: { Authorization: `Bearer ${adminToken}` } });
+    const res = await fetch(`${apiBase()}/auth/me`, { headers: { Authorization: `Bearer ${adminToken}` } });
     if (res.status !== 200) return `esperado 200, recibido ${res.status}`;
     return (await res.json()).username === 'admin' || 'me no corresponde al usuario';
   });
 
   await checkFn('G-api-401', 'token invalido o ausente: 401', async () => {
-    const bad = await fetch(`${API}/auth/me`, { headers: { Authorization: 'Bearer token-basura' } });
-    const none = await fetch(`${API}/patients`);
+    const bad = await fetch(`${apiBase()}/auth/me`, { headers: { Authorization: 'Bearer token-basura' } });
+    const none = await fetch(`${apiBase()}/patients`);
     return (bad.status === 401 && none.status === 401) || `token basura=${bad.status}, sin token=${none.status}`;
   });
 
@@ -56,7 +59,7 @@ export async function authApiChecks() {
     if (res.status !== 200) return `login enfermera1: ${res.status}`;
     const { token, user } = await res.json();
     if (user.permissions.includes('patients:read')) return 'enfermera1 ya tiene patients:read: el escenario 403 cambio';
-    const denied = await fetch(`${API}/patients`, { headers: { Authorization: `Bearer ${token}` } });
+    const denied = await fetch(`${apiBase()}/patients`, { headers: { Authorization: `Bearer ${token}` } });
     if (denied.status !== 403) return `esperado 403, recibido ${denied.status}`;
     return (denied.headers.get('content-type') ?? '').includes('problem+json') || 'el 403 no es application/problem+json';
   });
@@ -66,7 +69,7 @@ export async function authApiChecks() {
 
 /** Contrato real del dominio clinico (B-2): paginacion, busqueda, filtro y duplicado. Solo lecturas + 1 intento rechazado. */
 export async function clinicalApiChecks(token) {
-  const get = (path) => fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  const get = (path) => fetch(`${apiBase()}${path}`, { headers: { Authorization: `Bearer ${token}` } });
 
   await checkFn('G-clin-lista', 'GET /patients devuelve pagina con content/page/size/totalElements (>=3 seeds)', async () => {
     const res = await get('/patients?page=0&size=20');
@@ -114,7 +117,7 @@ export async function clinicalApiChecks(token) {
 
   await checkFn('G-clin-duplicado', 'crear paciente con documento ya existente: 409 problem+json (sin escribir datos)', async () => {
     const existing = (await (await get('/patients?size=1')).json()).content[0];
-    const res = await fetch(`${API}/patients`, {
+    const res = await fetch(`${apiBase()}/patients`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({
@@ -129,7 +132,7 @@ export async function clinicalApiChecks(token) {
   });
 
   await checkFn('G-clin-validacion', 'crear paciente sin campos obligatorios: 400', async () => {
-    const res = await fetch(`${API}/patients`, {
+    const res = await fetch(`${apiBase()}/patients`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({}),
@@ -141,9 +144,9 @@ export async function clinicalApiChecks(token) {
 /** Contrato real de seguimiento (B-3). Solo escrituras que el servidor DEBE rechazar: no deja datos nuevos. */
 export async function careApiChecks(token) {
   const auth = { Authorization: `Bearer ${token}` };
-  const get = (path) => fetch(`${API}${path}`, { headers: auth });
+  const get = (path) => fetch(`${apiBase()}${path}`, { headers: auth });
   const send = (method, path, body) =>
-    fetch(`${API}${path}`, { method, headers: { 'Content-Type': 'application/json', ...auth }, body: body === undefined ? undefined : JSON.stringify(body) });
+    fetch(`${apiBase()}${path}`, { method, headers: { 'Content-Type': 'application/json', ...auth }, body: body === undefined ? undefined : JSON.stringify(body) });
   const { VITAL_FIELDS } = await import(new URL('../apps/remote-care/src/app/data/vital-ranges.ts', import.meta.url).href);
 
   await checkFn('G-care-vitales-rango', 'servidor rechaza (400) cada medida fuera de rango, sin guardar nada', async () => {
@@ -251,7 +254,7 @@ export async function shiftsApiChecks(adminToken) {
   const adminLogin = await (await login('admin', 'admin123')).json();
   const asNurse = { Authorization: `Bearer ${nurseLogin.token}` };
   const call = (headers) => (method, path, body) =>
-    fetch(`${API}${path}`, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+    fetch(`${apiBase()}${path}`, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
   const admin = call(asAdmin);
   const nurse = call(asNurse);
   const sbar = { situation: 'Situacion ficticia', background: 'Antecedentes ficticios', assessment: 'Evaluacion ficticia', recommendation: 'Recomendacion ficticia' };
@@ -294,7 +297,7 @@ export async function shiftsApiChecks(adminToken) {
   });
 
   await checkFn('G-shifts-confirmar-401', 'confirmar sin token: 401; entrega inexistente: 404', async () => {
-    const none = await fetch(`${API}/shift-handovers/1/confirm`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ receivedBy: 1 }) });
+    const none = await fetch(`${apiBase()}/shift-handovers/1/confirm`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ receivedBy: 1 }) });
     if (none.status !== 401) return `sin token: esperado 401, recibido ${none.status}`;
     const missing = await admin('POST', '/shift-handovers/999999/confirm', { receivedBy: adminLogin.user.id });
     return missing.status === 404 || `inexistente: esperado 404, recibido ${missing.status}`;
@@ -354,7 +357,7 @@ export async function shiftsApiChecks(adminToken) {
 export async function aiDischargeApiChecks(adminToken) {
   const nurseLogin = await (await login('enfermera1', 'enfermera123')).json();
   const call = (token) => (method, path, body) =>
-    fetch(`${API}${path}`, {
+    fetch(`${apiBase()}${path}`, {
       method,
       headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -393,11 +396,27 @@ export async function aiDischargeApiChecks(adminToken) {
   });
 
   await checkFn('G-ai-caida', 'con el servicio IA detenido: 200 UNAVAILABLE a tiempo y el resto de la API sigue respondiendo', async () => {
-    // Servicio "ai" de cualquier proyecto compose en ejecucion (cc-gate, cc-b7, cardiocare...).
-    const ai = execSync('docker ps --filter "label=com.docker.compose.service=ai" --format "{{.Names}}"', { encoding: 'utf8' }).split(/\r?\n/)[0]?.trim();
-    if (!ai) return 'no se encontro el contenedor del servicio ai (levantar el proyecto docker compose)';
+    const k8s = process.env.CC_RUNTIME === 'k8s';
+    let ai = '';
+    if (k8s) {
+      execSync('kubectl -n cardiocare scale deployment/ai --replicas=0', { stdio: 'ignore' });
+      // Esperar a que no queden réplicas ni endpoints (si no, el proxy aún puede devolver OK).
+      for (let i = 0; i < 40; i++) {
+        const ready = execSync('kubectl -n cardiocare get deploy ai -o jsonpath="{.status.readyReplicas}"', { encoding: 'utf8' }).trim();
+        const pods = execSync('kubectl -n cardiocare get pods -l app=ai --field-selector=status.phase=Running -o name', {
+          encoding: 'utf8',
+        }).trim();
+        if ((!ready || ready === '0') && !pods) break;
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+      await new Promise((r) => setTimeout(r, 1500));
+    } else {
+      // Servicio "ai" de cualquier proyecto compose en ejecucion (cc-gate, cc-b7...).
+      ai = execSync('docker ps --filter "label=com.docker.compose.service=ai" --format "{{.Names}}"', { encoding: 'utf8' }).split(/\r?\n/)[0]?.trim();
+      if (!ai) return 'no se encontro el contenedor del servicio ai (levantar el proyecto docker compose)';
+      execSync(`docker stop ${ai}`, { stdio: 'ignore' });
+    }
     const episode = await activeEpisode();
-    execSync(`docker stop ${ai}`, { stdio: 'ignore' });
     try {
       const t0 = Date.now();
       const res = await admin('POST', `/ai/episodes/${episode.id}/summary`);
@@ -409,11 +428,16 @@ export async function aiDischargeApiChecks(adminToken) {
       const rest = await Promise.all(['/patients?size=1', '/care-episodes?size=1', '/tasks?size=1'].map((p) => admin('GET', p)));
       return rest.every((r) => r.status === 200) || `funciones principales afectadas: ${rest.map((r) => r.status).join('/')}`;
     } finally {
-      execSync(`docker start ${ai}`, { stdio: 'ignore' });
-      for (let i = 0; i < 40; i++) {
-        const health = execSync(`docker inspect -f "{{.State.Health.Status}}" ${ai}`, { encoding: 'utf8' }).trim();
-        if (health === 'healthy') break;
-        await new Promise((r) => setTimeout(r, 1500));
+      if (k8s) {
+        execSync('kubectl -n cardiocare scale deployment/ai --replicas=1', { stdio: 'ignore' });
+        execSync('kubectl -n cardiocare rollout status deployment/ai --timeout=180s', { stdio: 'ignore' });
+      } else {
+        execSync(`docker start ${ai}`, { stdio: 'ignore' });
+        for (let i = 0; i < 40; i++) {
+          const health = execSync(`docker inspect -f "{{.State.Health.Status}}" ${ai}`, { encoding: 'utf8' }).trim();
+          if (health === 'healthy') break;
+          await new Promise((r) => setTimeout(r, 1500));
+        }
       }
     }
   });
