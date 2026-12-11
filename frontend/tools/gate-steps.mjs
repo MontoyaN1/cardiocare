@@ -94,3 +94,26 @@ export async function runtimeChecks(remoteKeys) {
     return true;
   });
 }
+
+/** B-3: los rangos de la UI deben ser iguales a los de RegistroVitalNuevo en el contrato. */
+export async function vitalRangesCheck() {
+  await checkFn('G-vitales-rangos', 'rangos de signos vitales de la UI == contrato (RegistroVitalNuevo)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { pathToFileURL } = await import('node:url');
+    const { join } = await import('node:path');
+    const { root } = await import('./gate-common.mjs');
+    const yaml = readFileSync(join(root, '..', 'contracts', 'openapi.yaml'), 'utf8');
+    const block = yaml.match(/\n    RegistroVitalNuevo:\r?\n([\s\S]*?)\r?\n    RegistroVitalDetalle:/)?.[1];
+    if (!block) return 'no se encontro RegistroVitalNuevo en el contrato';
+    const { VITAL_FIELDS } = await import(pathToFileURL(join(root, 'apps/remote-care/src/app/data/vital-ranges.ts')).href);
+    const problems = [];
+    for (const f of VITAL_FIELDS) {
+      const m = block.match(new RegExp(`${f.key}:\\s*\\r?\\n\\s*type: number\\s*\\r?\\n\\s*minimum: (\\S+)\\s*\\r?\\n\\s*maximum: (\\S+)`));
+      if (!m) problems.push(`${f.key}: no esta en el contrato`);
+      else if (Number(m[1]) !== f.min || Number(m[2]) !== f.max) problems.push(`${f.key}: UI ${f.min}-${f.max}, contrato ${m[1]}-${m[2]}`);
+    }
+    const contractKeys = [...block.matchAll(/\n        (\w+):\r?\n          type: number/g)].map((x) => x[1]);
+    for (const k of contractKeys) if (!VITAL_FIELDS.some((f) => f.key === k)) problems.push(`${k}: esta en el contrato pero no en la UI`);
+    return problems.length === 0 || problems.join('; ');
+  });
+}

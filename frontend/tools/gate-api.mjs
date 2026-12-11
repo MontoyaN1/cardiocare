@@ -1,6 +1,6 @@
 // Chequeos de API reales (a traves del proxy del shell 4200 -> 8080) reutilizables entre compuertas.
 // Requisito: backend arriba en :8080 con los seeds (usuarios ficticios admin / enfermera1).
-import { checkFn } from './gate-common.mjs';
+import { checkFn, knownDeviation } from './gate-common.mjs';
 import { SHELL_PORT } from './gate-steps.mjs';
 
 export const API = `http://localhost:${SHELL_PORT}/api`;
@@ -133,5 +133,108 @@ export async function clinicalApiChecks(token) {
       body: JSON.stringify({}),
     });
     return res.status === 400 || `esperado 400, recibido ${res.status}`;
+  });
+}
+
+/** Contrato real de seguimiento (B-3). Solo escrituras que el servidor DEBE rechazar: no deja datos nuevos. */
+export async function careApiChecks(token) {
+  const auth = { Authorization: `Bearer ${token}` };
+  const get = (path) => fetch(`${API}${path}`, { headers: auth });
+  const send = (method, path, body) =>
+    fetch(`${API}${path}`, { method, headers: { 'Content-Type': 'application/json', ...auth }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const { VITAL_FIELDS } = await import(new URL('../apps/remote-care/src/app/data/vital-ranges.ts', import.meta.url).href);
+
+  await checkFn('G-care-vitales-rango', 'servidor rechaza (400) cada medida fuera de rango, sin guardar nada', async () => {
+    const before = (await (await get('/vital-sign-records?size=1')).json()).totalElements;
+    const bad = [];
+    for (const f of VITAL_FIELDS) {
+      for (const value of [f.max + 1, f.min - 1]) {
+        const res = await send('POST', '/vital-sign-records', { episodeId: 4, [f.key]: value });
+        if (res.status !== 400) bad.push(`${f.key}=${value} -> ${res.status}`);
+      }
+    }
+    if (bad.length) return `no rechazados: ${bad.join(', ')}`;
+    const after = (await (await get('/vital-sign-records?size=1')).json()).totalElements;
+    return after === before || `se guardaron registros (${before} -> ${after})`;
+  });
+
+  await checkFn('G-care-vitales-lista', 'GET /vital-sign-records?episodeId filtra solo ese episodio', async () => {
+    const res = await get('/vital-sign-records?episodeId=4&size=100');
+    if (res.status !== 200) return `esperado 200, recibido ${res.status}`;
+    const body = await res.json();
+    if (body.content.length === 0) return 'sin registros sembrados para el episodio 4';
+    return body.content.every((r) => r.episodeId === 4 && typeof r.recordedAt === 'string') || 'registros de otro episodio o sin recordedAt';
+  });
+
+  await checkFn('G-care-vitales-404', 'vitales de un episodio inexistente: 404 problem+json', async () => {
+    const res = await send('POST', '/vital-sign-records', { episodeId: 999999, heartRate: 80 });
+    if (res.status !== 404) return `esperado 404, recibido ${res.status}`;
+    return (res.headers.get('content-type') ?? '').includes('problem+json') || '404 sin problem+json';
+  });
+
+  await checkFn('G-care-notas-validacion', 'nota sin contenido: 400', async () => {
+    const res = await send('POST', '/clinical-notes', { episodeId: 4, content: '' });
+    return res.status === 400 || `esperado 400, recibido ${res.status}`;
+  });
+
+  await checkFn('G-care-notas-append-only', 'notas y vitales no se editan ni borran (PUT/PATCH/DELETE no exitosos, datos intactos)', async () => {
+    const notesBefore = await (await get('/clinical-notes?size=100')).json();
+    const vitalsBefore = await (await get('/vital-sign-records?size=100')).json();
+    const id = notesBefore.content[0].id;
+    const vid = vitalsBefore.content[0].id;
+    const attempts = [
+      ['DELETE', `/clinical-notes/${id}`],
+      ['PUT', `/clinical-notes/${id}`, { episodeId: 4, content: 'alterada' }],
+      ['PATCH', `/clinical-notes/${id}`, { content: 'alterada' }],
+      ['DELETE', `/vital-sign-records/${vid}`],
+      ['PUT', `/vital-sign-records/${vid}`, { episodeId: 4, heartRate: 1 }],
+    ];
+    const accepted = [];
+    for (const [method, path, body] of attempts) {
+      const res = await send(method, path, body);
+      if (res.ok) accepted.push(`${method} ${path} -> ${res.status}`);
+    }
+    if (accepted.length) return `el servidor acepto: ${accepted.join(', ')}`;
+    const notesAfter = await (await get('/clinical-notes?size=100')).json();
+    const vitalsAfter = await (await get('/vital-sign-records?size=100')).json();
+    const same = JSON.stringify(notesBefore) === JSON.stringify(notesAfter) && JSON.stringify(vitalsBefore) === JSON.stringify(vitalsAfter);
+    return same || 'los datos cambiaron';
+  });
+
+  await checkFn('G-care-tareas-overdue', 'overdue=true devuelve solo actividades con fecha pasada y no completadas (y al menos una del seed)', async () => {
+    const res = await get('/tasks?overdue=true&size=100');
+    if (res.status !== 200) return `esperado 200, recibido ${res.status}`;
+    const body = await res.json();
+    if (body.totalElements < 1) return 'ninguna vencida en el seed';
+    const now = Date.now();
+    const wrong = body.content.filter((t) => t.status === 'COMPLETED' || !t.dueDate || new Date(t.dueDate).getTime() >= now);
+    return wrong.length === 0 || `no vencidas en el filtro: ids ${wrong.map((t) => t.id)}`;
+  });
+
+  await checkFn('G-care-tareas-filtros', 'filtros status y episodeId de /tasks', async () => {
+    const pending = await (await get('/tasks?status=PENDING&size=100')).json();
+    if (!pending.content.every((t) => t.status === 'PENDING')) return 'status=PENDING devolvio otros estados';
+    const ep = await (await get('/tasks?episodeId=4&size=100')).json();
+    return (ep.content.length > 0 && ep.content.every((t) => t.episodeId === 4)) || 'episodeId=4 no filtra';
+  });
+
+  await knownDeviation('G-care-tareas-transicion', 'transicion invalida COMPLETED -> PENDING: el backend responde 400 problem+json (contrato) y no cambia la actividad', async () => {
+    const all = await (await get('/tasks?size=100')).json();
+    const done = all.content.find((t) => t.status === 'COMPLETED');
+    if (!done) return 'no hay actividad COMPLETED en el seed';
+    const res = await send('PATCH', `/tasks/${done.id}/status`, { status: 'PENDING' });
+    if (res.ok) {
+      // El servidor acepto el retroceso: se restaura el estado para no dejar el seed alterado.
+      await send('PATCH', `/tasks/${done.id}/status`, { status: 'COMPLETED' });
+      return `PATCH COMPLETED -> PENDING devolvio ${res.status}; el contrato exige 400 (estado fuera del flujo permitido). La UI solo ofrece el siguiente estado valido, pero el servidor no lo impone.`;
+    }
+    if (res.status !== 400) return `esperado 400, recibido ${res.status}`;
+    return (res.headers.get('content-type') ?? '').includes('problem+json') || '400 sin problem+json';
+  });
+  await checkFn('G-care-tareas-404', 'actividad inexistente: 404; crear sin titulo: 400', async () => {
+    const missing = await send('PATCH', '/tasks/999999/status', { status: 'IN_PROGRESS' });
+    if (missing.status !== 404) return `PATCH inexistente: esperado 404, recibido ${missing.status}`;
+    const bad = await send('POST', '/tasks', { episodeId: 4 });
+    return bad.status === 400 || `POST sin titulo: esperado 400, recibido ${bad.status}`;
   });
 }

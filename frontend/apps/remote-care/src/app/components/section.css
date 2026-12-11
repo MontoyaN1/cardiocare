@@ -1,0 +1,71 @@
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+/* Campos del formulario: columnas automáticas según el ancho disponible del contenedor */
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--cc-space-fluid-m);
+}
+
+.metric {
+  align-items: center;
+}
+
+.metric .cc-input {
+  inline-size: auto;
+  min-inline-size: 12rem;
+}
+
+.note {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.notes {
+  display: grid;
+  gap: var(--cc-space-fluid-s);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meta {
+  font-size: var(--cc-fs-small);
+}
+
+.head {
+  justify-content: space-between;
+}
+
+.filters {
+  align-items: end;
+}
+
+.filters .cc-input {
+  inline-size: auto;
+  min-inline-size: 10rem;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cc-space-2);
+  min-block-size: var(--cc-touch-min);
+}
+
+.overdue-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--cc-space-2);
+  align-items: center;
+}
+
+@container (max-width: 24rem) {
+  .actions > * {
+    flex: 1 1 100%;
+  }
+}

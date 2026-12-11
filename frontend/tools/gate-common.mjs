@@ -27,11 +27,11 @@ export async function checkFn(id, title, fn) {
   }
 }
 
-function record(id, title, ok, detail, started) {
+function record(id, title, ok, detail, started, warn = false) {
   const secs = ((Date.now() - started) / 1000).toFixed(1);
-  results.push({ id, title, ok, detail, secs });
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${id}  ${title}  (${secs}s)`);
-  if (!ok && detail) console.log(detail.replace(/^/gm, '      '));
+  results.push({ id, title, ok, detail, secs, warn });
+  console.log(`${warn ? 'WARN' : ok ? 'PASS' : 'FAIL'}  ${id}  ${title}  (${secs}s)`);
+  if ((!ok || warn) && detail) console.log(detail.replace(/^/gm, '      '));
 }
 
 export function readJson(path) {
@@ -64,11 +64,29 @@ export async function waitForHttp(url, timeoutMs = 90000) {
 /** Imprime el resumen y devuelve el código de salida (0 solo si TODO pasó). */
 export function finish(phase) {
   const failed = results.filter((r) => !r.ok);
-  console.log(`\n${phase}: ${results.length - failed.length}/${results.length} chequeos OK`);
+  const warned = results.filter((r) => r.warn);
+  console.log(`\n${phase}: ${results.length - failed.length}/${results.length} chequeos OK` + (warned.length ? ` (${warned.length} desviacion(es) de otro carril: ${warned.map((w) => w.id).join(', ')})` : ''));
   console.log(failed.length ? `COMPUERTA ${phase}: NO SUPERADA` : `COMPUERTA ${phase}: SUPERADA`);
   return failed.length ? 1 : 0;
 }
 
 export function getResults() {
   return results;
+}
+
+/**
+ * Desviacion conocida de OTRO carril (p. ej. el backend no cumple el contrato). No bloquea la compuerta
+ * del carril B, pero queda visible como WARN y en el reporte; con GATE_STRICT=1 se vuelve un FAIL.
+ * `fn` devuelve true si cumple, o un texto describiendo la desviacion.
+ */
+export async function knownDeviation(id, title, fn) {
+  const started = Date.now();
+  try {
+    const out = await fn();
+    if (out === true) return record(id, title, true, '', started);
+    const strict = process.env.GATE_STRICT === '1';
+    record(id, title, !strict, `DESVIACION (carril A): ${out}`, started, !strict);
+  } catch (e) {
+    record(id, title, false, String(e?.stack ?? e), started);
+  }
 }
