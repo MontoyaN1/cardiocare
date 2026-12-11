@@ -62,3 +62,34 @@ jobs:
       - name: Tests servicio IA
         working-directory: ai
         run: pytest -q
+
+  # Frontend (carril B): lint de UI, build de shell + 4 remotes, tests unitarios y build de la imagen.
+  # Angular 22 exige Node >= 24.15 (la etiqueta 24 de setup-node trae la última 24.x).
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Instalar dependencias
+        run: npm ci --no-audit --no-fund
+      - name: Lint de UI (tokens, responsive fluido)
+        run: node tools/lint-ui.mjs
+      - name: Build (shell y 4 remotes)
+        run: |
+          for p in remote-clinical remote-care remote-shifts remote-admin shell; do
+            npx ng build "$p"
+          done
+      - name: Tests unitarios
+        run: |
+          for p in shared shell remote-clinical remote-care remote-shifts remote-admin; do
+            npx ng test "$p" --watch=false
+          done
+      - name: Imagen del frontend
+        run: docker build -t cardiocare-frontend .

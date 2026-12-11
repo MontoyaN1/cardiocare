@@ -393,9 +393,9 @@ export async function aiDischargeApiChecks(adminToken) {
   });
 
   await checkFn('G-ai-caida', 'con el servicio IA detenido: 200 UNAVAILABLE a tiempo y el resto de la API sigue respondiendo', async () => {
-    const names = execSync('docker ps --format "{{.Names}}"', { encoding: 'utf8' }).split(/\r?\n/);
-    const ai = names.find((n) => /^cc-gate-ai-\d+$/.test(n.trim()))?.trim();
-    if (!ai) return 'no se encontro el contenedor cc-gate-ai (levantar el proyecto docker cc-gate)';
+    // Servicio "ai" de cualquier proyecto compose en ejecucion (cc-gate, cc-b7, cardiocare...).
+    const ai = execSync('docker ps --filter "label=com.docker.compose.service=ai" --format "{{.Names}}"', { encoding: 'utf8' }).split(/\r?\n/)[0]?.trim();
+    if (!ai) return 'no se encontro el contenedor del servicio ai (levantar el proyecto docker compose)';
     const episode = await activeEpisode();
     execSync(`docker stop ${ai}`, { stdio: 'ignore' });
     try {

@@ -41,9 +41,14 @@ async function findAcrossPages(page: Page, target: Locator): Promise<void> {
 }
 
 function aiContainer(): string {
-  const names = execSync('docker ps -a --format "{{.Names}}"', { encoding: 'utf8' }).split(/\r?\n/);
-  const name = names.map((n) => n.trim()).find((n) => /^cc-gate-ai-\d+$/.test(n));
-  if (!name) throw new Error('No se encontró el contenedor del servicio IA (proyecto docker cc-gate).');
+  // Servicio "ai" del proyecto compose en marcha (cc-gate, cc-b7, cardiocare...), esté detenido o no.
+  // CC_COMPOSE_PROJECT (opcional) fija el proyecto cuando conviven varios (p. ej. detenidos).
+  const project = process.env['CC_COMPOSE_PROJECT'];
+  const projectFilter = project ? ` --filter "label=com.docker.compose.project=${project}"` : '';
+  const name = execSync(`docker ps -a --filter "label=com.docker.compose.service=ai"${projectFilter} --format "{{.Names}}"`, { encoding: 'utf8' })
+    .split(/\r?\n/)[0]
+    ?.trim();
+  if (!name) throw new Error('No se encontró el contenedor del servicio IA (proyecto docker compose).');
   return name;
 }
 
