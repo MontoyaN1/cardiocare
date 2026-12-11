@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
+  AiBorrador,
   API_BASE_URL,
   EstadoTarea,
   Nota,
@@ -27,6 +28,20 @@ export const NEXT_STATUS: Record<EstadoTarea, { next: EstadoTarea; action: strin
   COMPLETED: null,
 };
 
+const SOURCE_LABELS: Record<string, string> = {
+  vital_sign_records: 'Signos vitales',
+  clinical_notes: 'Nota de evolución',
+  tasks: 'Actividad',
+  shift_handovers: 'Entrega de turno',
+  care_episodes: 'Episodio',
+  patients: 'Paciente',
+};
+
+/** Etiqueta legible de la tabla fuente que cita el borrador (si no se conoce, se muestra tal cual). */
+export function sourceLabel(table: string): string {
+  return SOURCE_LABELS[table] ?? table;
+}
+
 /** Vencida: tiene fecha límite pasada y aún no está completada (RF-12). */
 export function isOverdue(task: Pick<Tarea, 'status' | 'dueDate'>, now: number = Date.now()): boolean {
   if (task.status === 'COMPLETED' || !task.dueDate) return false;
@@ -49,6 +64,11 @@ export class CareApi {
 
   createTask(body: TareaNueva): Observable<Tarea> {
     return this.http.post<Tarea>(TASKS_URL, body);
+  }
+
+  /** Solicita un borrador de resumen (POST sin cuerpo). Con la IA caída responde 200 con status UNAVAILABLE. */
+  requestSummary(episodeId: number): Observable<AiBorrador> {
+    return this.http.post<AiBorrador>(`${API_BASE_URL}/ai/episodes/${episodeId}/summary`, null);
   }
 
   changeTaskStatus(id: number, status: EstadoTarea): Observable<Tarea> {

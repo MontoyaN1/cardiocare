@@ -125,6 +125,27 @@ describe('EpisodeCare', () => {
     expect(el.textContent).toContain('Cerrado');
   });
 
+  it('sin ai:read no hay resumen de IA', async () => {
+    const { harness, http, el } = await open(['notes:read']);
+    (await nextMatch(harness.fixture, http, isGet('/api/clinical-notes'))).flush(page([fakeNote(1)]));
+    await settle(harness.fixture);
+    expect(el.querySelector('cc-ai-draft')).toBeNull();
+  });
+
+  it('con ai:read y la IA caída el resto del seguimiento sigue operando', async () => {
+    const { harness, http, el } = await open(['notes:read', 'ai:read']);
+    (await nextMatch(harness.fixture, http, isGet('/api/clinical-notes'))).flush(page([fakeNote(1)]));
+    await settle(harness.fixture);
+    (Array.from(el.querySelectorAll('cc-ai-draft button')).find((b) => b.textContent?.includes('Generar borrador')) as HTMLButtonElement).click();
+    (await nextMatch(harness.fixture, http, (r) => r.method === 'POST' && r.url === '/api/ai/episodes/4/summary')).flush({
+      status: 'UNAVAILABLE',
+      episodeId: 4,
+    });
+    await settle(harness.fixture);
+    expect(el.querySelector('[data-testid="ai-unavailable"]')).not.toBeNull();
+    expect(el.querySelector('cc-notes-section')?.textContent).toContain('Nota ficticia 1');
+  });
+
   it('id inválido muestra un estado vacío y no pide datos', async () => {
     loginWith(['vitals:read']);
     const harness = await RouterTestingHarness.create();

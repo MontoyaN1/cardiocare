@@ -16,6 +16,7 @@ import {
 } from '@cardiocare/shared';
 import { map } from 'rxjs';
 import { EPISODES_URL, PATIENTS_URL, sexLabel } from '../data/clinical.api';
+import { DischargeForm } from './discharge-form';
 import { EpisodeForm } from './episode-form';
 
 const STATUS: Record<EstadoEpisodio, { label: string; tone: BadgeTone }> = {
@@ -25,7 +26,7 @@ const STATUS: Record<EstadoEpisodio, { label: string; tone: BadgeTone }> = {
 
 @Component({
   selector: 'cc-patient-detail',
-  imports: [RouterLink, Badge, State, EpisodeForm],
+  imports: [RouterLink, Badge, State, EpisodeForm, DischargeForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './patient-detail.css',
   template: `
@@ -74,7 +75,7 @@ const STATUS: Record<EstadoEpisodio, { label: string; tone: BadgeTone }> = {
             <cc-episode-form [patientId]="p.id" (created)="onEpisodeCreated()" (cancelled)="creating.set(false)" />
           }
 
-          @if (episodes.isLoading()) {
+          @if (episodes.isLoading() && !episodes.hasValue()) {
             <cc-state kind="loading" message="Cargando episodios…" />
           } @else if (episodes.error()) {
             <cc-state kind="error" message="No se pudieron cargar los episodios." (retry)="episodes.reload()" />
@@ -92,6 +93,9 @@ const STATUS: Record<EstadoEpisodio, { label: string; tone: BadgeTone }> = {
                       <th scope="col">Estado</th>
                       <th scope="col">Ingreso</th>
                       <th scope="col">Egreso</th>
+                      @if (canDischarge()) {
+                        <th scope="col">Acciones</th>
+                      }
                     </tr>
                   </thead>
                   <tbody>
@@ -100,11 +104,30 @@ const STATUS: Record<EstadoEpisodio, { label: string; tone: BadgeTone }> = {
                         <td data-label="Estado"><cc-badge [tone]="status(e.status).tone">{{ status(e.status).label }}</cc-badge></td>
                         <td data-label="Ingreso">{{ dateTime(e.admissionDate) }}</td>
                         <td data-label="Egreso">{{ dateTime(e.dischargeDate) }}</td>
+                        @if (canDischarge()) {
+                          <td data-label="Acciones">
+                            @if (e.status === 'ACTIVE') {
+                              <button class="cc-btn cc-hit" type="button" (click)="discharging.set(e.id)" [attr.aria-label]="'Registrar alta del episodio ' + e.id">
+                                Registrar alta
+                              </button>
+                            }
+                          </td>
+                        }
                       </tr>
                     }
                   </tbody>
                 </table>
               </div>
+              @let target = dischargeTarget();
+              @if (target) {
+                <cc-discharge-form
+                  [episodeId]="target.id"
+                  [admissionDate]="target.admissionDate"
+                  (discharged)="onDischarged()"
+                  (stale)="episodes.reload()"
+                  (cancelled)="discharging.set(null)"
+                />
+              }
             }
           }
         </section>
@@ -122,6 +145,8 @@ export class PatientDetail {
   protected readonly dateTime = formatDateTime;
   protected readonly creating = signal(false);
   protected readonly canCreateEpisode = computed(() => this.session.can({ permissions: ['episodes:write'] }));
+  protected readonly canDischarge = computed(() => this.session.can({ permissions: ['episodes:discharge'] }));
+  protected readonly discharging = signal<number | null>(null);
 
   private readonly id = toSignal(this.route.paramMap.pipe(map((m) => Number(m.get('id')))), {
     initialValue: Number(this.route.snapshot.paramMap.get('id')),
@@ -138,8 +163,21 @@ export class PatientDetail {
     return error instanceof HttpErrorResponse && error.status === 404;
   });
 
+  /** Episodio con alta en curso; si ya no está activo (otro usuario lo cerró) el formulario conserva su mensaje. */
+  protected readonly dischargeTarget = computed(() => {
+    const id = this.discharging();
+    if (id === null || !this.canDischarge() || !this.episodes.hasValue()) return undefined;
+    return this.episodes.value().content.find((e) => e.id === id);
+  });
+
   protected status(value: EstadoEpisodio) {
     return STATUS[value] ?? { label: value, tone: 'neutral' as const };
+  }
+
+  protected onDischarged(): void {
+    this.discharging.set(null);
+    this.notice.show('Alta registrada: el episodio quedó cerrado.', 'info');
+    this.episodes.reload();
   }
 
   protected onEpisodeCreated(): void {

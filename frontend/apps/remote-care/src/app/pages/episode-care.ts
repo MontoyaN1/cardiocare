@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Badge, formatDateTime, Paciente, PaginaEpisodios, SessionStore, State } from '@cardiocare/shared';
 import { map } from 'rxjs';
+import { AiDraft } from '../components/ai-draft';
 import { NotesSection } from '../components/notes-section';
 import { TaskPanel } from '../components/task-panel';
 import { VitalsSection } from '../components/vitals-section';
@@ -12,7 +13,7 @@ import { EPISODES_URL, PATIENTS_URL } from '../data/care.api';
 /** Seguimiento de un episodio: signos vitales, notas y actividades según los permisos de la sesión. */
 @Component({
   selector: 'cc-episode-care',
-  imports: [RouterLink, Badge, State, VitalsSection, NotesSection, TaskPanel],
+  imports: [RouterLink, Badge, State, AiDraft, VitalsSection, NotesSection, TaskPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './episode-care.css',
   template: `
@@ -41,7 +42,10 @@ import { EPISODES_URL, PATIENTS_URL } from '../data/care.api';
         @if (canTasks()) {
           <cc-task-panel [episodeId]="id()" [closed]="closed()" />
         }
-        @if (!canVitals() && !canNotes() && !canTasks()) {
+        @if (canAi()) {
+          <cc-ai-draft [episodeId]="id()" />
+        }
+        @if (!canVitals() && !canNotes() && !canTasks() && !canAi()) {
           <p class="cc-alert cc-alert--warning" role="status">Tu rol no tiene acceso a ninguna sección del seguimiento.</p>
         }
       }
@@ -61,6 +65,7 @@ export class EpisodeCare {
   protected readonly canVitals = computed(() => this.session.can({ permissions: ['vitals:read'] }));
   protected readonly canNotes = computed(() => this.session.can({ permissions: ['notes:read'] }));
   protected readonly canTasks = computed(() => this.session.can({ permissions: ['tasks:read'] }));
+  protected readonly canAi = computed(() => this.session.can({ permissions: ['ai:read'] }));
   private readonly canEpisodes = computed(() => this.session.can({ permissions: ['episodes:read'] }));
   private readonly canPatients = computed(() => this.session.can({ permissions: ['patients:read'] }));
 

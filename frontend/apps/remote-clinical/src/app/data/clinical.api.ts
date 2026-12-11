@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { API_BASE_URL, Episodio, EpisodioNuevo, Paciente, PacienteNuevo } from '@cardiocare/shared';
+import { API_BASE_URL, Alta, AltaNueva, Episodio, EpisodioNuevo, Paciente, PacienteNuevo } from '@cardiocare/shared';
 import { Observable } from 'rxjs';
 
 export const PATIENTS_URL = `${API_BASE_URL}/patients`;
@@ -28,5 +28,10 @@ export class ClinicalApi {
 
   createEpisode(body: EpisodioNuevo): Observable<Episodio> {
     return this.http.post<Episodio>(EPISODES_URL, body);
+  }
+
+  /** Alta hospitalaria: decisión médica definitiva (cierra el episodio). Requiere `episodes:discharge`. */
+  discharge(episodeId: number, body: AltaNueva): Observable<Alta> {
+    return this.http.post<Alta>(`${EPISODES_URL}/${episodeId}/discharge`, body);
   }
 }

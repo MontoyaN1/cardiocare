@@ -1,5 +1,6 @@
 // Chequeos de API reales (a traves del proxy del shell 4200 -> 8080) reutilizables entre compuertas.
 // Requisito: backend arriba en :8080 con los seeds (usuarios ficticios admin / enfermera1).
+import { execSync } from 'node:child_process';
 import { checkFn, knownDeviation } from './gate-common.mjs';
 import { SHELL_PORT } from './gate-steps.mjs';
 
@@ -346,5 +347,104 @@ export async function shiftsApiChecks(adminToken) {
     // Limpieza: si el intento fue rechazado, la entrega sigue pendiente y se confirma bien para no dejarla suelta.
     if (!spoof.ok) await admin('POST', `/shift-handovers/${handover.id}/confirm`, { receivedBy: adminLogin.user.id });
     return !spoof.ok || `el servidor acepto (${spoof.status}) que admin confirme a nombre de otro usuario; el contrato dice que la identidad se verifica en backend`;
+  });
+}
+/** IA y alta (B-5): borrador con fuentes sin escribir notas, caida de IA (docker stop) y alta solo con permiso. */
+export async function aiDischargeApiChecks(adminToken) {
+  const nurseLogin = await (await login('enfermera1', 'enfermera123')).json();
+  const call = (token) => (method, path, body) =>
+    fetch(`${API}${path}`, {
+      method,
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  const admin = call(adminToken);
+  const nurse = call(nurseLogin.token);
+  const anon = call('');
+  const problem = (res) => (res.headers.get('content-type') ?? '').includes('problem+json');
+  const activeEpisode = async () => (await (await admin('GET', '/care-episodes?size=100')).json()).content.find((e) => e.status === 'ACTIVE');
+  const notesTotal = async () => (await (await admin('GET', '/clinical-notes?size=1')).json()).totalElements;
+
+  await checkFn('G-ai-borrador', 'POST /ai/episodes/{id}/summary: 200 con status OK|UNAVAILABLE, cada dato con fuente y sin crear notas', async () => {
+    const episode = await activeEpisode();
+    if (!episode) return 'sin episodio activo';
+    const before = await notesTotal();
+    const res = await admin('POST', `/ai/episodes/${episode.id}/summary`);
+    if (res.status !== 200) return `esperado 200, recibido ${res.status}`;
+    const b = await res.json();
+    if (!['OK', 'UNAVAILABLE'].includes(b.status) || b.episodeId !== episode.id) return `forma distinta al contrato (status=${b.status})`;
+    if (b.status === 'OK') {
+      const items = (b.sections ?? []).flatMap((s) => s.items ?? []);
+      if (items.some((i) => !i.text || !i.source?.table || typeof i.source?.id !== 'number')) return 'hay datos del borrador sin fuente';
+    }
+    const after = await notesTotal();
+    return after === before || `el borrador creo notas (${before} -> ${after})`;
+  });
+
+  await checkFn('G-ai-permisos', 'resumen de IA: sin token 401; episodio inexistente 404 problem+json; enfermera1 (ai:read) 200', async () => {
+    const episode = await activeEpisode();
+    const none = await anon('POST', `/ai/episodes/${episode.id}/summary`);
+    if (none.status !== 401) return `sin token: esperado 401, recibido ${none.status}`;
+    const missing = await admin('POST', '/ai/episodes/999999/summary');
+    if (missing.status !== 404 || !problem(missing)) return `inexistente: esperado 404 problem+json, recibido ${missing.status}`;
+    const ok = await nurse('POST', `/ai/episodes/${episode.id}/summary`);
+    return ok.status === 200 || `enfermera1: esperado 200, recibido ${ok.status}`;
+  });
+
+  await checkFn('G-ai-caida', 'con el servicio IA detenido: 200 UNAVAILABLE a tiempo y el resto de la API sigue respondiendo', async () => {
+    const names = execSync('docker ps --format "{{.Names}}"', { encoding: 'utf8' }).split(/\r?\n/);
+    const ai = names.find((n) => /^cc-gate-ai-\d+$/.test(n.trim()))?.trim();
+    if (!ai) return 'no se encontro el contenedor cc-gate-ai (levantar el proyecto docker cc-gate)';
+    const episode = await activeEpisode();
+    execSync(`docker stop ${ai}`, { stdio: 'ignore' });
+    try {
+      const t0 = Date.now();
+      const res = await admin('POST', `/ai/episodes/${episode.id}/summary`);
+      const ms = Date.now() - t0;
+      if (res.status !== 200) return `esperado 200 con UNAVAILABLE, recibido ${res.status}`;
+      const b = await res.json();
+      if (b.status !== 'UNAVAILABLE') return `esperado UNAVAILABLE, recibido ${b.status}`;
+      if (ms > 20000) return `la degradacion tardo ${ms} ms (sin timeout efectivo)`;
+      const rest = await Promise.all(['/patients?size=1', '/care-episodes?size=1', '/tasks?size=1'].map((p) => admin('GET', p)));
+      return rest.every((r) => r.status === 200) || `funciones principales afectadas: ${rest.map((r) => r.status).join('/')}`;
+    } finally {
+      execSync(`docker start ${ai}`, { stdio: 'ignore' });
+      for (let i = 0; i < 40; i++) {
+        const health = execSync(`docker inspect -f "{{.State.Health.Status}}" ${ai}`, { encoding: 'utf8' }).trim();
+        if (health === 'healthy') break;
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    }
+  });
+
+  await checkFn('G-alta-flujo', 'alta: enfermera1 403 (episodio sigue ACTIVE); admin 201 y episodio CLOSED; repetir 409 problem+json; inexistente 404; sin token 401', async () => {
+    // Datos propios y ficticios (el alta es irreversible: no se toca ningun episodio del seed).
+    const stamp = Date.now().toString().slice(-9);
+    const pRes = await admin('POST', '/patients', { documentType: 'CC', documentNumber: `B5${stamp}`, firstName: 'Alta', lastName: 'Compuerta' });
+    if (pRes.status !== 201) return `crear paciente de prueba: ${pRes.status}`;
+    const patient = await pRes.json();
+    const eRes = await admin('POST', '/care-episodes', { patientId: patient.id, admissionDate: new Date(Date.now() - 3_600_000).toISOString() });
+    if (eRes.status !== 201) return `crear episodio de prueba: ${eRes.status}`;
+    const episode = await eRes.json();
+    const body = { dischargeDate: new Date().toISOString(), instructions: 'Instrucciones ficticias', followUp: 'Control ficticio' };
+
+    const none = await anon('POST', `/care-episodes/${episode.id}/discharge`, body);
+    if (none.status !== 401) return `sin token: esperado 401, recibido ${none.status}`;
+    const denied = await nurse('POST', `/care-episodes/${episode.id}/discharge`, body);
+    if (denied.status !== 403) return `enfermera1: esperado 403, recibido ${denied.status}`;
+    const stillActive = (await (await admin('GET', `/care-episodes?patientId=${patient.id}`)).json()).content[0];
+    if (stillActive?.status !== 'ACTIVE') return 'el alta rechazada cambio el episodio';
+
+    const ok = await admin('POST', `/care-episodes/${episode.id}/discharge`, body);
+    if (ok.status !== 201) return `admin: esperado 201, recibido ${ok.status}`;
+    const alta = await ok.json();
+    if (alta.episodeId !== episode.id || !alta.authorizedBy || !alta.dischargeDate) return 'AltaDetalle distinto al contrato';
+    const closed = (await (await admin('GET', `/care-episodes?patientId=${patient.id}`)).json()).content[0];
+    if (closed?.status !== 'CLOSED') return `el episodio quedo ${closed?.status}`;
+
+    const again = await admin('POST', `/care-episodes/${episode.id}/discharge`, body);
+    if (again.status !== 409 || !problem(again)) return `repetir alta: esperado 409 problem+json, recibido ${again.status}`;
+    const missing = await admin('POST', '/care-episodes/999999/discharge', body);
+    return missing.status === 404 || `inexistente: esperado 404, recibido ${missing.status}`;
   });
 }

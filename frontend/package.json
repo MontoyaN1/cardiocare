@@ -13,7 +13,8 @@
     "gate:b1": "node tools/gate-b1.mjs",
     "gate:b2": "node tools/gate-b2.mjs",
     "gate:b3": "node tools/gate-b3.mjs",
-    "gate:b4": "node tools/gate-b4.mjs"
+    "gate:b4": "node tools/gate-b4.mjs",
+    "gate:b5": "node tools/gate-b5.mjs"
   },
   "private": true,
   "packageManager": "npm@11.9.0",

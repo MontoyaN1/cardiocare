@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Episodio } from '@cardiocare/shared';
-import { fakePatient, loginWith, nextMatch, settle, submitForm, until } from './pages.testing';
+import { fakePatient, loginWith, nextMatch, settle, submitForm, typeInto, until } from './pages.testing';
 import { PatientDetail } from './patient-detail';
 
 const fakeEpisode = (id: number, overrides: Partial<Episodio> = {}): Episodio => ({
@@ -89,6 +89,88 @@ describe('PatientDetail', () => {
     await settle(harness);
     expect(el.querySelector('cc-episode-form')).toBeNull();
     expect(el.querySelectorAll('tbody tr').length).toBe(1);
+  });
+
+  describe('alta hospitalaria', () => {
+    const DISCHARGE = '/api/care-episodes/1/discharge';
+    const postDischarge = (r: { method: string; url: string }) => r.method === 'POST' && r.url === DISCHARGE;
+    const PERMS = ['patients:read', 'episodes:read', 'episodes:discharge'];
+
+    async function open(permissions = PERMS) {
+      const ctx = await setup(permissions);
+      (await ctx.patientReq()).flush(fakePatient(5));
+      (await ctx.episodesReq()).flush(page([fakeEpisode(1, { status: 'ACTIVE', dischargeDate: null }), fakeEpisode(2)]));
+      await settle(ctx.harness);
+      const button = () => Array.from(ctx.el.querySelectorAll('tbody button')).find((b) => b.textContent?.includes('Registrar alta')) as HTMLButtonElement | undefined;
+      const openForm = async () => {
+        button()?.click();
+        await until(ctx.harness, () => ctx.el.querySelector('cc-discharge-form') !== null);
+      };
+      const confirm = () => (ctx.el.querySelector('#dc-confirm') as HTMLInputElement).click();
+      return { ...ctx, button, openForm, confirm };
+    }
+
+    it('sin episodes:discharge no hay acción de alta', async () => {
+      const { el, button } = await open(['patients:read', 'episodes:read', 'episodes:write']);
+      expect(button()).toBeUndefined();
+      expect(el.textContent).not.toContain('Acciones');
+    });
+
+    it('solo los episodios activos ofrecen el alta', async () => {
+      const { el } = await open();
+      expect(el.querySelectorAll('tbody button').length).toBe(1);
+      expect(el.querySelectorAll('tbody tr')[1].querySelector('button')).toBeNull();
+    });
+
+    it('exige confirmar el alta y no envía nada sin confirmación', async () => {
+      const { harness, el, http, openForm } = await open();
+      await openForm();
+      submitForm(el, 'cc-discharge-form form');
+      await until(harness, () => el.textContent?.includes('Confirma el alta para continuar') ?? false);
+      http.expectNone(postDischarge);
+    });
+
+    it('registra el alta con fecha ISO y textos recortados, cierra el formulario y recarga los episodios', async () => {
+      const { harness, el, http, episodesReq, openForm, confirm } = await open();
+      await openForm();
+      typeInto(el, '#dc-instructions', '  Reposo relativo.  ');
+      confirm();
+      submitForm(el, 'cc-discharge-form form');
+      const req = await nextMatch(harness, http, postDischarge);
+      expect(req.request.body.dischargeDate).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+      expect(req.request.body.instructions).toBe('Reposo relativo.');
+      expect('followUp' in req.request.body).toBe(false);
+      req.flush({ id: 1, episodeId: 1, authorizedBy: 1, dischargeDate: '2026-12-10T12:00:00Z' }, { status: 201, statusText: 'Created' });
+      (await episodesReq()).flush(page([fakeEpisode(1), fakeEpisode(2)]));
+      await settle(harness);
+      expect(el.querySelector('cc-discharge-form')).toBeNull();
+      expect(el.querySelectorAll('tbody button').length).toBe(0);
+    });
+
+    it('alta duplicada (409) muestra un mensaje fijo, recarga el estado real y conserva el aviso', async () => {
+      const { harness, el, http, episodesReq, openForm, confirm } = await open();
+      await openForm();
+      confirm();
+      submitForm(el, 'cc-discharge-form form');
+      (await nextMatch(harness, http, postDischarge)).flush({ detail: 'interno' }, { status: 409, statusText: 'Conflict' });
+      (await episodesReq()).flush(page([fakeEpisode(1), fakeEpisode(2)]));
+      await settle(harness);
+      await until(harness, () => el.querySelector('[data-testid="discharge-error"]') !== null);
+      expect(el.querySelector('[data-testid="discharge-error"]')?.textContent).toContain('ya está cerrado o ya tiene un alta registrada');
+      expect(el.textContent).not.toContain('interno');
+      expect(el.querySelector('cc-discharge-form')).not.toBeNull();
+      expect(el.querySelectorAll('tbody button').length).toBe(0);
+    });
+
+    it('403 indica que el rol no puede autorizar altas', async () => {
+      const { harness, el, http, openForm, confirm } = await open();
+      await openForm();
+      confirm();
+      submitForm(el, 'cc-discharge-form form');
+      (await nextMatch(harness, http, postDischarge)).flush({ detail: 'x' }, { status: 403, statusText: 'Forbidden' });
+      await until(harness, () => el.querySelector('[data-testid="discharge-error"]') !== null);
+      expect(el.querySelector('[data-testid="discharge-error"]')?.textContent).toContain('Tu rol no puede autorizar altas');
+    });
   });
 
   it('409 al crear episodio muestra un mensaje fijo y deja el formulario abierto', async () => {
