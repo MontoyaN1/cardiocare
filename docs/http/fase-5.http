@@ -1,0 +1,39 @@
+### Fase 5 (relevo A) — alta hospitalaria y cierre de episodio: validación manual
+### Requiere: make db-up && make run  (http://localhost:8080, context-path /api)
+
+### 1. Login (admin — tiene episodes:discharge)
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{"username": "admin", "password": "admin123"}
+
+### 2. Alta del episodio 1: registra egreso, cierra el episodio y audita
+### Espera: 201 {"id":...,"episodeId":1,"authorizedBy":1,"authorizedByName":"...","dischargeDate":"..."}
+POST http://localhost:8080/api/care-episodes/1/discharge
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"instructions": "Control de herida en 7 días", "followUp": "Cardiología en 30 días"}
+
+### 3. Segunda alta sobre el mismo episodio → 409 (una sola alta por episodio)
+POST http://localhost:8080/api/care-episodes/1/discharge
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### 4. Episodio inexistente → 404
+POST http://localhost:8080/api/care-episodes/9999/discharge
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### 5. Enfermero sin permiso → 403 (decisión médica: solo MEDICO y ADMIN autorizan)
+### Login con {"username":"enfermera1","password":"enfermera123"} y repetir el paso 2
+
+### 6. Verificar el cierre: GET /care-episodes muestra status CLOSED y dischargeDate
+
+### 7. Dataset demo v2 (migración V15): paciente "Pedro Demo Salazar" con episodio
+### vivo, 3 tomas de vitales mejorantes, 2 notas, 3 actividades (1 vencida) y una
+### entrega SBAR sin confirmar — guion completo del flujo demo §14

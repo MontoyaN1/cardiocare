@@ -1,0 +1,41 @@
+### Fase 2 — validación manual (Persona A)
+### Requiere: make db-up && make run  (http://localhost:8080, context-path /api)
+
+### 1. Login (admin — todos los permisos)
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{"username": "admin", "password": "admin123"}
+
+### 2. Lista paginada de pacientes (usa el token de arriba)
+GET http://localhost:8080/api/patients?page=0&size=20
+Authorization: Bearer {{token}}
+
+### 3. Búsqueda por texto (q matchea nombre+apellido+documento)
+GET http://localhost:8080/api/patients?q=Torres
+Authorization: Bearer {{token}}
+
+### 4. Detalle de paciente (seed v0: id 1 = Ana María Torres Gómez)
+GET http://localhost:8080/api/patients/1
+Authorization: Bearer {{token}}
+
+### 5. Crear paciente (duplicar el documentNumber da 409)
+POST http://localhost:8080/api/patients
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{"documentType": "CC", "documentNumber": "1099887766", "firstName": "Pedro", "lastName": "Santamaría", "birthDate": "1980-01-15", "sex": "M"}
+
+### 6. Episodios filtrados por paciente
+GET http://localhost:8080/api/care-episodes?patientId=1
+Authorization: Bearer {{token}}
+
+### 7. Crear episodio (patientId inexistente da 404; status queda ACTIVE)
+POST http://localhost:8080/api/care-episodes
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{"patientId": 1, "admissionDate": "2026-12-07T10:00:00Z"}
+
+### 8. Sin token → 401 (la autorización vive en el backend, regla dura 4)
+GET http://localhost:8080/api/patients

@@ -48,6 +48,18 @@ run: $(JAR)
 clean:
 	cd backend && ./mvnw -q clean
 
+# CardioCare AI (FastAPI) — Fase 6. Tests de F6 requieren ai-up, igual que los
+# demás tests requieren PostgreSQL.
+ai-install:
+	cd ai && python3 -m venv .venv && ./.venv/bin/pip install -q -r requirements.txt
+
+ai-up: ai-install
+	@nohup ai/.venv/bin/uvicorn --app-dir ai app:app --host 127.0.0.1 --port 8000 > /tmp/cardiocare-ai.log 2>&1 & echo $$! > /tmp/cardiocare-ai.pid
+	@for i in $$(seq 1 20); do sleep 1; curl -sf http://127.0.0.1:8000/health > /dev/null 2>&1 && break; done; curl -s http://127.0.0.1:8000/health; echo
+
+ai-stop:
+	@kill $$(cat /tmp/cardiocare-ai.pid) 2>/dev/null || true; rm -f /tmp/cardiocare-ai.pid
+
 # Verificación punta a punta de la Fase 0: BD arriba + jar compilado + health UP
 smoke: db-up build
 	@set -a; . ./.env; set +a; \

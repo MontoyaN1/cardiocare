@@ -1,0 +1,44 @@
+### Fase 3 (relevo A) — validación manual
+### Requiere: make db-up && make run  (http://localhost:8080, context-path /api)
+
+### 1. Login (admin — todos los permisos)
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{"username": "admin", "password": "admin123"}
+
+### 2. Registrar signos vitales del episodio 1 (medidas fuera de rango → 400)
+POST http://localhost:8080/api/vital-sign-records
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{"episodeId": 1, "systolicPressure": 118, "diastolicPressure": 76, "heartRate": 72, "respiratoryRate": 16, "oxygenSaturation": 98, "temperature": 36.6}
+
+### 3. Signos vitales del episodio (professionalId = trazabilidad del registro)
+GET http://localhost:8080/api/vital-sign-records?episodeId=1
+Authorization: Bearer {{token}}
+
+### 4. Registrar nota de evolución (vacía → 400; sin edición ni borrado por diseño)
+POST http://localhost:8080/api/clinical-notes
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{"episodeId": 1, "content": "Paciente refiere mejoría del dolor con analgesia habitual"}
+
+### 5. Notas clínicas del episodio
+GET http://localhost:8080/api/clinical-notes?episodeId=1
+Authorization: Bearer {{token}}
+
+### 6. Actividades vencidas (RF-12): con dueDate pasada y aún no COMPLETED
+GET http://localhost:8080/api/tasks?episodeId=1&overdue=true
+Authorization: Bearer {{token}}
+
+### 7. Crear una vencida y repetir la consulta 6 para verla aparecer
+POST http://localhost:8080/api/tasks
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{"episodeId": 1, "title": "Gases arteriales pendientes", "dueDate": "2026-01-01T08:00:00Z"}
+
+### 8. Sin token → 401 (la autorización vive en el backend, regla dura 4)
+GET http://localhost:8080/api/vital-sign-records

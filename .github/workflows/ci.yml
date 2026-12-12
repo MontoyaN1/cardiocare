@@ -1,0 +1,64 @@
+# Fase 7: CI por carpeta — tests backend (contra PostgreSQL real) y tests del
+# servicio IA (generador determinista + degradación, sin depender de Ollama).
+name: CI
+on:
+  push:
+    branches: [development, main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: cardiocare
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: cardiocare
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U cardiocare"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/cardiocare
+      SPRING_DATASOURCE_USERNAME: cardiocare
+      SPRING_DATASOURCE_PASSWORD: ci
+      JWT_SECRET: secreto-de-ci-solo-testeo-0123456789abcdef-0123456789abcdef-0123456789abcdef
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: CardioCare AI en marcha (los tests F6 la necesitan)
+        run: |
+          pip install -r ai/requirements.txt
+          uvicorn --app-dir ai app:app --host 127.0.0.1 --port 8000 &
+          for i in $(seq 1 20); do
+            curl -fsS http://127.0.0.1:8000/health && break
+            sleep 1
+          done
+      - name: Tests backend
+        working-directory: backend
+        run: ./mvnw -B test
+
+  ai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Instalar dependencias
+        run: pip install -r ai/requirements.txt pytest
+      - name: Tests servicio IA
+        working-directory: ai
+        run: pytest -q
