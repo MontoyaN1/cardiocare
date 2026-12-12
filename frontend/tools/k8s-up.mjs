@@ -96,9 +96,10 @@ if (process.env.CC_K8S_SKIP_BUILD === '1') {
   }
 }
 
-console.log('→ Namespace y Secret (desde .env)');
+console.log('→ Namespace y Secret (desde .env; no versionado — regla dura 8)');
 const env = loadEnv();
-run('kubectl', ['apply', '-f', join(K8S, 'namespace.yaml')]);
+run('kubectl', ['apply', '-f', join(K8S, '00-namespace.yaml')]);
+// Claves que consumen 20-postgres / 40-backend (titular A). USER/DB van fijos en el manifiesto Postgres.
 const secretYaml = run('kubectl', [
   'create',
   'secret',
@@ -106,9 +107,7 @@ const secretYaml = run('kubectl', [
   'cardiocare-secrets',
   '-n',
   NS,
-  `--from-literal=POSTGRES_USER=${env.POSTGRES_USER}`,
   `--from-literal=POSTGRES_PASSWORD=${env.POSTGRES_PASSWORD}`,
-  `--from-literal=POSTGRES_DB=${env.POSTGRES_DB}`,
   `--from-literal=JWT_SECRET=${env.JWT_SECRET}`,
   '--dry-run=client',
   '-o',
@@ -116,9 +115,16 @@ const secretYaml = run('kubectl', [
 ]).stdout;
 run('kubectl', ['apply', '-f', '-'], { input: secretYaml });
 
-console.log('→ Manifiestos');
+console.log('→ Manifiestos (kustomize unificado A+B)');
 run('kubectl', ['apply', '-k', K8S]);
-for (const d of ['db', 'ai', 'backend', 'frontend']) {
+// Limpia nombres del stack B pre-empalme (Service/Deploy `db`) si quedaron en el cluster.
+run(
+  'kubectl',
+  ['-n', NS, 'delete', 'deploy,svc', 'db', '--ignore-not-found=true'],
+  { allowFail: true },
+);
+run('kubectl', ['-n', NS, 'delete', 'pvc', 'cardiocare-pgdata', '--ignore-not-found=true'], { allowFail: true });
+for (const d of ['postgres', 'ai', 'backend', 'frontend']) {
   run('kubectl', ['-n', NS, 'rollout', 'status', `deployment/${d}`, '--timeout=360s']);
 }
 

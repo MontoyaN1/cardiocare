@@ -37,7 +37,7 @@ E2E contra los contenedores y lo baja con sus volúmenes.
 
 ## Kubernetes local (kind)
 
-Requiere [kind](https://kind.sigs.k8s.io/) y `kubectl`. Manifiestos en `infra/k8s/` (Ingress + frontend con `PUBLIC_BASE_URL` absoluto).
+Requiere [kind](https://kind.sigs.k8s.io/) y `kubectl`. Manifiestos unificados A+B en `infra/k8s/` (Postgres/ai/backend + frontend/Ingress; `PUBLIC_BASE_URL` absoluto). Detalle: `infra/k8s/README.md`.
 
 ```bash
 npm run k8s:up     # cluster kind, Ingress, imágenes, Secret desde .env, Deployments

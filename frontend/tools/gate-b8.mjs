@@ -28,13 +28,35 @@ await contractCheck();
 await vitalRangesCheck();
 await federationArtifactsCheck(remotes);
 
-await checkFn('G-b8-manifiestos', 'infra/k8s: frontend, Ingress, ConfigMap con PUBLIC_BASE_URL y kustomization', async () => {
-  const need = ['frontend.yaml', 'ingress.yaml', 'configmap.yaml', 'kind-config.yaml', 'kustomization.yaml', 'namespace.yaml'];
+await checkFn('G-b8-manifiestos', 'infra/k8s unificado: A (postgres/ai/backend) + B (frontend/Ingress) + kustomization', async () => {
+  const need = [
+    '00-namespace.yaml',
+    '20-postgres.yaml',
+    '30-ai.yaml',
+    '40-backend.yaml',
+    'frontend.yaml',
+    'ingress.yaml',
+    'configmap.yaml',
+    'kind-config.yaml',
+    'kustomization.yaml',
+  ];
   const missing = need.filter((f) => !existsSync(join(K8S, f)));
   if (missing.length) return `faltan: ${missing.join(', ')}`;
+  // Duplicados del pre-empalme no deben volver.
+  for (const legacy of ['db.yaml', 'namespace.yaml', '10-secret.yaml']) {
+    if (existsSync(join(K8S, legacy))) return `sobra manifiesto duplicado: ${legacy}`;
+  }
+  const kust = readFileSync(join(K8S, 'kustomization.yaml'), 'utf8');
+  if (!kust.includes('20-postgres.yaml') || !kust.includes('frontend.yaml') || !kust.includes('ingress.yaml')) {
+    return 'kustomization debe listar postgres (A) + frontend/ingress (B)';
+  }
   const fe = readFileSync(join(K8S, 'frontend.yaml'), 'utf8');
   if (!fe.includes('PUBLIC_BASE_URL') || !fe.includes('BACKEND_URL') || !fe.includes('DNS_RESOLVER')) {
     return 'frontend.yaml debe parametrizar PUBLIC_BASE_URL, BACKEND_URL y DNS_RESOLVER';
+  }
+  const be = readFileSync(join(K8S, '40-backend.yaml'), 'utf8');
+  if (!be.includes('jdbc:postgresql://postgres:') || !be.includes('/api/actuator/health')) {
+    return '40-backend.yaml debe apuntar al Service postgres y probes en /api/actuator/health';
   }
   const ing = readFileSync(join(K8S, 'ingress.yaml'), 'utf8');
   if (!ing.includes('ingressClassName: nginx') || !/name:\s*frontend/.test(ing)) return 'ingress.yaml debe apuntar al Service frontend con clase nginx';

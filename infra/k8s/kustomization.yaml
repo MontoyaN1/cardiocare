@@ -1,12 +1,14 @@
+# Stack unificado A+B (empalme F8): Postgres/ai/backend (titular A) + frontend/Ingress (relevo B).
+# El Secret cardiocare-secrets NO se versiona: lo crea tools/k8s-up.mjs desde .env (regla dura 8).
+# Ver 10-secret.example.yaml solo como referencia.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: cardiocare
 resources:
-  - namespace.yaml
+  - 00-namespace.yaml
+  - 20-postgres.yaml
+  - 30-ai.yaml
+  - 40-backend.yaml
   - configmap.yaml
-  - db.yaml
-  - ai.yaml
-  - backend.yaml
   - frontend.yaml
   - ingress.yaml
-# El Secret cardiocare-secrets NO se versiona: lo crea tools/k8s-up.mjs a partir de .env

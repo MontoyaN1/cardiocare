@@ -1,42 +1,48 @@
-# Kubernetes local — CardioCare (Fase 8)
+# Kubernetes local — CardioCare (Fase 8, empalme A+B)
 
-Manifiestos para kind (o Minikube). El frontend sirve shell + 4 remotes + proxy `/api` en un único origen detrás del Ingress; `PUBLIC_BASE_URL` genera el `federation.manifest.json` con URLs absolutas.
+Stack unificado:
+
+- **Carril A (titular F8):** Postgres, AI, backend (`00-`…`40-`), probes, Secret desde `.env`.
+- **Carril B (relevo F8):** frontend (shell + 4 remotes), ConfigMap `PUBLIC_BASE_URL`, Ingress, kind.
+
+Un solo origen detrás del Ingress: shell + remotes + proxy `/api`. El Service de BD se llama **`postgres`** (DNS interno); el backend lo usa en `SPRING_DATASOURCE_URL`.
 
 ## Requisitos
 
-- Docker Desktop en marcha
-- [kind](https://kind.sigs.k8s.io/) ≥ 0.20 y `kubectl`
-- `.env` en la raíz del repo (copiado de `.env.example`)
-- Node ≥ 24.15 en el PATH (para construir la imagen del frontend)
+- Docker en marcha
+- [kind](https://kind.sigs.k8s.io/) ≥ 0.20 y `kubectl` (path oficial de la demo conjunta)
+- `.env` en la raíz (copiado de `.env.example`) con `POSTGRES_PASSWORD` y `JWT_SECRET`
+- Node ≥ 24.15 (imagen frontend)
 
-## Arranque (recomendado)
+Minikube sigue siendo válido para el subconjunto A (sin Ingress host:80): mismos manifiestos + `minikube image load` (ver `docs/reportes/fase-8.md`).
 
-Desde la raíz del repo:
+## Arranque (recomendado: kind)
 
 ```bash
-# crea el cluster kind, Ingress, imágenes, Secret y aplica los manifiestos
 node frontend/tools/k8s-up.mjs
-# abrir http://localhost  (usuarios ficticios del seed)
+# → http://localhost
 ```
-
-Bajarlo:
 
 ```bash
-node frontend/tools/k8s-down.mjs
+node frontend/tools/k8s-down.mjs   # elimina el cluster kind
 ```
 
-## Qué hay aquí
+`CC_K8S_SKIP_BUILD=1` omite rebuild/load si las imágenes `cardiocare-*:local` ya están en el nodo.
+
+## Archivos
 
 | Archivo | Rol |
 |---|---|
-| `kind-config.yaml` | Cluster kind con puertos 80/443 mapeados al host |
-| `frontend.yaml` | Deployment/Service del shell+remotes (`PUBLIC_BASE_URL`, `BACKEND_URL`, `DNS_RESOLVER`) |
-| `ingress.yaml` | Ingress nginx → Service `frontend` (mismo origen) |
+| `00-namespace.yaml` | Namespace `cardiocare` |
+| `10-secret.example.yaml` | Solo ejemplo (no se aplica en kustomize) |
+| `20-postgres.yaml` | PVC + Deployment + Service `postgres` |
+| `30-ai.yaml` / `40-backend.yaml` | AI y backend (probes con context-path `/api`) |
 | `configmap.yaml` | `PUBLIC_BASE_URL=http://localhost` |
-| `db.yaml` / `ai.yaml` / `backend.yaml` | Stack mínimo para la demo §14 (titular A puede refinar) |
-
-Secretos: solo en el Secret `cardiocare-secrets` (creado desde `.env`, nunca en git).
+| `frontend.yaml` | Shell+remotes; `BACKEND_URL` FQDN + `DNS_RESOLVER` |
+| `ingress.yaml` | Ingress nginx → `frontend:80` |
+| `kind-config.yaml` | Puertos 80/443 al host |
+| `kustomization.yaml` | Lista canónica (sin Secret versionado) |
 
 ## Compuerta
 
-`npm run gate:b8` (desde `frontend/`) valida federation detrás del Ingress y corre el E2E del flujo §14 contra el clúster.
+`npm run gate:b8` (desde `frontend/`) — federation detrás del Ingress + demo §14 en el clúster.
