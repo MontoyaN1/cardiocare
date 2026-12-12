@@ -97,11 +97,11 @@ Prioridad **P2** (nice-to-have):
 
 Checklist E1:
 
-- [ ] Un `kustomization.yaml` que liste **una** copia de cada Deployment/Service.
-- [ ] `BACKEND_URL` del frontend = FQDN del Service backend en el cluster.
-- [ ] `DNS_RESOLVER` = IP CoreDNS (kind/minikube).
-- [ ] Eliminar duplicados (`db.yaml` vs `20-postgres.yaml`, etc.).
-- [ ] Actualizar `infra/k8s/README.md` + sección K8s del README raíz: un solo guion.
+- [x] Un `kustomization.yaml` que liste **una** copia de cada Deployment/Service.
+- [x] `BACKEND_URL` del frontend = FQDN del Service backend en el cluster.
+- [x] `DNS_RESOLVER` = IP CoreDNS (kind/minikube).
+- [x] Eliminar duplicados (`db.yaml` vs `20-postgres.yaml`, etc.).
+- [x] Actualizar `infra/k8s/README.md` + sección K8s del README raíz: un solo guion.
 
 **Hecho cuando:** `kubectl apply -k infra/k8s` deja Ready: db, ai, backend, frontend + Ingress; `curl` health y federation.manifest con URLs absolutas.
 
@@ -145,13 +145,15 @@ Si T5 o T6 fallan por nombres K8s → volver a E1, no “parchear” el E2E.
 
 Usar seed `admin` / `enfermera1` (y `medico1` si P1 ya entró).
 
-1. [ ] Shell carga los 4 remotes por Federation; cada remote arranca solo en su puerto (dev) o vía Ingress (K8s).
-2. [ ] Login JWT; permiso denegado → 403 de backend; UI solo oculta.
-3. [ ] Paciente + episodio de prueba; vitals + actividades con trazabilidad (usuario/fecha).
-4. [ ] Entrega SBAR creada y confirmada; pendientes siguen visibles / transferidos.
-5. [ ] Resumen IA con fuentes + badge pendiente de revisión; con AI escalada a 0 → app usable (`UNAVAILABLE`).
-6. [ ] Máquina limpia: `docker compose up --build` según README.
-7. [ ] Sin datos reales; copy de prototipo educativo visible donde aplique.
+1. [x] Shell carga los 4 remotes por Federation; cada remote arranca solo en su puerto (dev) o vía Ingress (K8s).
+2. [x] Login JWT; permiso denegado → 403 de backend; UI solo oculta.
+3. [x] Paciente + episodio de prueba; vitals + actividades con trazabilidad (usuario/fecha).
+4. [x] Entrega SBAR creada y confirmada; pendientes siguen visibles / transferidos.
+5. [x] Resumen IA con fuentes + badge pendiente de revisión; con AI escalada a 0 → app usable (`UNAVAILABLE`).
+6. [x] Máquina limpia: `docker compose up --build` según README.
+7. [x] Sin datos reales; copy de prototipo educativo visible donde aplique.
+
+> Cierre E0–E3 documentado en `docs/reportes/empalme-ab.md` (2026-12-12). **E4 (PR) fuera de alcance** hasta pedirlo.
 
 ---
 

@@ -8,7 +8,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en .env}
       POSTGRES_DB: ${POSTGRES_DB:-cardiocare}
     ports:
-      - "5432:5432"
+      # Si el host ya tiene Postgres en 5432, exporta POSTGRES_PORT=5433 (u otro libre).
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       # PostgreSQL 18+: un único montaje en /var/lib/postgresql (la imagen guarda los datos en un subdirectorio versionado).
       # Montar /var/lib/postgresql/data hace que el contenedor aborte al arrancar con volumen nuevo.
