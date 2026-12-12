@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: cardiocare
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: backend }
+  template:
+    metadata:
+      labels: { app: backend }
+    spec:
+      containers:
+        - name: backend
+          image: cardiocare-backend:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://postgres:5432/cardiocare
+            - name: SPRING_DATASOURCE_USERNAME
+              value: cardiocare
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: cardiocare-secrets, key: POSTGRES_PASSWORD }
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef: { name: cardiocare-secrets, key: JWT_SECRET }
+            - name: AI_SERVICE_BASE_URL
+              value: http://ai:8000
+          # El context-path es /api: las probes apuntan ahí, no a la raíz.
+          readinessProbe:
+            httpGet: { path: /api/actuator/health, port: 8080 }
+            initialDelaySeconds: 20
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /api/actuator/health, port: 8080 }
+            initialDelaySeconds: 40
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "1", memory: 1Gi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: cardiocare
+spec:
+  selector: { app: backend }
+  ports:
+    - port: 8080
+      targetPort: 8080

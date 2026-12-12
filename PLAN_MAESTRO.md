@@ -178,7 +178,7 @@ Cada fase tiene **un titular** (dueño del entregable) y **un relevo** (apoyo ba
 - **Integración:** ensayo del README en limpio: cada uno sigue el README del otro y corrige lo que no funciona ("prueba del amigo").
 - **Riesgos:** imágenes gigantes o builds no reproducibles → multi-stage build; secretos en el repo → `.env` fuera de git (anexo §22).
 
-### Fase 8 — Kubernetes local (2 semanas)
+### Fase 8 — Kubernetes local (2 semanas) 🚧 EN CURSO (carril A verificado en minikube)
 - **Objetivo:** practicar orquestación sin publicar nada.
 - **Titular A** (manifiestos backend/ai/Postgres, probes, Secret); **relevo B** (frontend en K8s, Ingress, URLs de federation).
 - **Entregable verificable:** en Minikube o kind: Deployments de frontend/backend/ai, Services, ConfigMap, Secret, Ingress, probes; PostgreSQL con volumen persistente; demo documentada paso a paso.
