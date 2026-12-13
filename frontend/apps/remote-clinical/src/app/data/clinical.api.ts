@@ -30,6 +30,11 @@ export class ClinicalApi {
     return this.http.post<Episodio>(EPISODES_URL, body);
   }
 
+  /** Detalle de un episodio por id (contrato GET /care-episodes/{id}). */
+  getEpisode(id: number): Observable<Episodio> {
+    return this.http.get<Episodio>(`${EPISODES_URL}/${id}`);
+  }
+
   /** Alta hospitalaria: decisión médica definitiva (cierra el episodio). Requiere `episodes:discharge`. */
   discharge(episodeId: number, body: AltaNueva): Observable<Alta> {
     return this.http.post<Alta>(`${EPISODES_URL}/${episodeId}/discharge`, body);

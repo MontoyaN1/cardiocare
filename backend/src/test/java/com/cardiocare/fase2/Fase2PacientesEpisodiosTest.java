@@ -125,6 +125,18 @@ class Fase2PacientesEpisodiosTest {
     }
 
     @Test
+    void detalleEpisodio_200_yInexistente404() throws Exception {
+        mvc.perform(get("/care-episodes/1").header("Authorization", bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.patientId").value(1))
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        mvc.perform(get("/care-episodes/999999").header("Authorization", bearer()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void crearEpisodio_201_yPacienteInexistente404() throws Exception {
         mvc.perform(post("/care-episodes").header("Authorization", bearer())
                         .contentType(MediaType.APPLICATION_JSON)

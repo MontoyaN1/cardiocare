@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -30,6 +31,12 @@ public class EpisodeController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return episodeService.search(patientId, status, page, size);
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('episodes:read')")
+    EpisodeDetail get(@PathVariable Long id) {
+        return episodeService.getById(id);
     }
 
     @PostMapping

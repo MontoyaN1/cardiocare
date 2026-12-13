@@ -11,7 +11,7 @@ info:
       quitar forma existente = major (se coordina en fase).
     - Errores uniformes con ProblemDetail (RFC 7807 / formato nativo de Spring Boot 4).
     - Datos 100% ficticios; la autorización se valida en el backend, nunca en el cliente.
-  version: 0.6.0
+  version: 0.6.1
 servers:
   - url: http://localhost:8080/api
     description: Backend Spring Boot local (desde la Fase 1)
@@ -222,6 +222,22 @@ paths:
       responses:
         '201':
           description: Episodio creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EpisodioDetalle'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+
+  /care-episodes/{id}:
+    get:
+      tags: [episodes]
+      summary: Detalle de un episodio postoperatorio (RF-04)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Episodio encontrado
           content:
             application/json:
               schema:

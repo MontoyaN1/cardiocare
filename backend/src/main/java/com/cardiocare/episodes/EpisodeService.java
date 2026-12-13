@@ -30,6 +30,13 @@ public class EpisodeService {
         return PageResponse.from(result, EpisodeDetail::from);
     }
 
+    @Transactional(readOnly = true)
+    EpisodeDetail getById(Long id) {
+        return episodes.findById(id)
+                .map(EpisodeDetail::from)
+                .orElseThrow(() -> new NotFoundException("episodio no encontrado: " + id));
+    }
+
     @Transactional
     EpisodeDetail create(EpisodeCreateRequest request, String username) {
         var patient = patients.findById(request.patientId())

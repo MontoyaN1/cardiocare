@@ -128,6 +128,19 @@ export async function clinicalApiChecks(token) {
     return filtered.content.length === expected || `esperados ${expected}, recibidos ${filtered.content.length}`;
   });
 
+  await checkFn('G-clin-episodio-detalle', 'GET /care-episodes/{id} existente 200 y /care-episodes/999999 404 problem+json', async () => {
+    const list = await (await get('/care-episodes?size=1')).json();
+    const id = list.content[0]?.id;
+    if (!id) return 'sin episodios en el seed';
+    const ok = await get(`/care-episodes/${id}`);
+    if (ok.status !== 200) return `detalle: esperado 200, recibido ${ok.status}`;
+    const body = await ok.json();
+    if (body.id !== id || !body.patientId || !body.status) return 'detalle sin forma del contrato';
+    const missing = await get('/care-episodes/999999');
+    if (missing.status !== 404) return `inexistente: esperado 404, recibido ${missing.status}`;
+    return (missing.headers.get('content-type') ?? '').includes('problem+json') || '404 sin problem+json';
+  });
+
   await checkFn('G-clin-duplicado', 'crear paciente con documento ya existente: 409 problem+json (sin escribir datos)', async () => {
     const existing = (await (await get('/patients?size=1')).json()).content[0];
     const res = await fetch(`${apiBase()}/patients`, {

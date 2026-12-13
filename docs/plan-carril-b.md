@@ -72,4 +72,4 @@ Compuertas comunes a toda fase B-1…B-8 (además de las propias):
 - ~~Endpoints de usuarios/roles~~ → cerrados en contrato v0.6.0 + admin UI (`docs/reportes/deuda-empalme-cerrada.md`).
 - ~~Endpoint aceptar/descartar borrador IA~~ → `POST .../summary/review`.
 - CORS / mismo origen: mitigado por proxy dev e Ingress (sin cambio).
-- `GET /care-episodes/{id}` (opcional, sigue pendiente si se necesita).
+- ~~`GET /care-episodes/{id}`~~ → contrato v0.6.1 + backend + `ClinicalApi.getEpisode`.

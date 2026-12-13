@@ -45,7 +45,7 @@ Commits: `24ee656` (merge development) · `01981ab` (K8s unificado) · + cierre 
 ## Deuda P1/P2
 
 Cerrada en `00a0a68` — ver `docs/reportes/deuda-empalme-cerrada.md` (contrato v0.6.0).
-Opcional aún abierto: `GET /care-episodes/{id}`.
+`GET /care-episodes/{id}` añadido en v0.6.1.
 
 ## Nota de entorno (esta máquina)
 
