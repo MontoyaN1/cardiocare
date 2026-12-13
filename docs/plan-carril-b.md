@@ -67,9 +67,9 @@ Compuertas comunes a toda fase B-1…B-8 (además de las propias):
 - Manifiesto frontend + Ingress; `remoteEntry` por URLs absolutas configurables.
 - **Gate B-8:** federation resuelve los remotes detrás del Ingress; demo §14 completa en el clúster local.
 
-## Pendientes con el carril A (se anotan, no se parchean)
+## Pendientes con el carril A
 
-- CORS o confirmación del esquema de mismo origen.
-- Endpoints de usuarios/roles para admin (paso 1 de la demo).
-- Endpoint de aceptar/descartar borrador IA.
-- `GET /care-episodes/{id}` (opcional).
+- ~~Endpoints de usuarios/roles~~ → cerrados en contrato v0.6.0 + admin UI (`docs/reportes/deuda-empalme-cerrada.md`).
+- ~~Endpoint aceptar/descartar borrador IA~~ → `POST .../summary/review`.
+- CORS / mismo origen: mitigado por proxy dev e Ingress (sin cambio).
+- `GET /care-episodes/{id}` (opcional, sigue pendiente si se necesita).

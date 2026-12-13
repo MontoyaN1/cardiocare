@@ -65,7 +65,7 @@ public class TaskService {
     TaskDetail updateStatus(Long id, TaskStatusUpdateRequest request, String username) {
         Task task = tasks.findById(id)
                 .orElseThrow(() -> new NotFoundException("tarea no encontrada: " + id));
-        task.setStatus(request.status().name());
+        task.transitionTo(request.status());
         audit.record(username, "TASK_STATUS_CHANGED", "Task", id);
         Long vigente = vigentes(List.of(id)).get(id);
         return TaskDetail.from(task, vigente);

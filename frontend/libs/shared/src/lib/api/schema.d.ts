@@ -45,6 +45,132 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista usuarios ficticios del prototipo (paso 1 demo §14)
+         * @description Requiere permiso `users:read` (ADMIN).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Lista de usuarios (sin hashes de contraseña) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UsuarioDetalle"][];
+                    };
+                };
+                403: components["responses"]["Prohibido"];
+            };
+        };
+        put?: never;
+        /**
+         * Registra un usuario ficticio con uno o más roles (RF-01 / demo §14)
+         * @description Requiere permiso `users:write` (ADMIN). La contraseña se almacena hasheada.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UsuarioNuevo"];
+                };
+            };
+            responses: {
+                /** @description Usuario creado */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UsuarioDetalle"];
+                    };
+                };
+                /** @description Datos inválidos o roles desconocidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+                403: components["responses"]["Prohibido"];
+                /** @description El nombre de usuario ya existe */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista roles disponibles para asignar a usuarios
+         * @description Requiere permiso `users:read` (ADMIN).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Roles del prototipo */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RolDetalle"][];
+                    };
+                };
+                403: components["responses"]["Prohibido"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/me": {
         parameters: {
             query?: never;
@@ -681,6 +807,16 @@ export interface paths {
                         "application/json": components["schemas"]["HandoverDetalle"];
                     };
                 };
+                /** @description receivedBy no coincide con el usuario autenticado (identidad verificada en backend) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+                403: components["responses"]["Prohibido"];
                 404: components["responses"]["NoEncontrado"];
                 /** @description La entrega ya fue confirmada antes */
                 409: {
@@ -892,6 +1028,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/episodes/{id}/summary/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registra la decisión humana sobre el último borrador de resumen (aceptar,
+         *     corregir o descartar). No crea notas clínicas: solo deja trazabilidad de la
+         *     revisión (regla dura 6).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AiRevisionRequest"];
+                };
+            };
+            responses: {
+                /** @description Revisión registrada */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiRevisionDetalle"];
+                    };
+                };
+                /** @description Decisión inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+                404: components["responses"]["NoEncontrado"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -931,6 +1123,48 @@ export interface components {
             roles: string[];
             /** @description Permisos funcionales granulares; la UI solo los usa para ocultar opciones */
             permissions?: string[];
+        };
+        UsuarioDetalle: {
+            /** Format: int64 */
+            id: number;
+            username: string;
+            fullName: string;
+            enabled: boolean;
+            roles: string[];
+        };
+        UsuarioNuevo: {
+            username: string;
+            /** Format: password */
+            password: string;
+            fullName: string;
+            /** @description Nombres de roles existentes (ADMIN, ENFERMERO, MEDICO, …) */
+            roles: string[];
+        };
+        RolDetalle: {
+            name: string;
+            description?: string | null;
+        };
+        AiRevisionRequest: {
+            /**
+             * @description Decisión humana sobre el borrador (no crea notas clínicas)
+             * @enum {string}
+             */
+            decision: "ACCEPTED" | "CORRECTED" | "DISCARDED";
+            /** @description Comentario opcional (p. ej. corrección aplicada en pantalla) */
+            comment?: string;
+        };
+        AiRevisionDetalle: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            episodeId: number;
+            /** @enum {string} */
+            decision: "ACCEPTED" | "CORRECTED" | "DISCARDED";
+            comment?: string | null;
+            /** @description username de quien revisó */
+            reviewedBy: string;
+            /** Format: date-time */
+            reviewedAt: string;
         };
         PacienteNuevo: {
             documentType: string;
@@ -1243,6 +1477,15 @@ export interface components {
         };
         /** @description Recurso inexistente */
         NoEncontrado: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetail"];
+            };
+        };
+        /** @description Autenticado pero sin permiso para la operación */
+        Prohibido: {
             headers: {
                 [name: string]: unknown;
             };

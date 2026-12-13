@@ -1,7 +1,7 @@
 // Chequeos de API reales (a traves del proxy del shell 4200 -> 8080) reutilizables entre compuertas.
 // Requisito: backend arriba en :8080 con los seeds (usuarios ficticios admin / enfermera1).
 import { execSync } from 'node:child_process';
-import { checkFn, knownDeviation } from './gate-common.mjs';
+import { checkFn } from './gate-common.mjs';
 import { SHELL_PORT } from './gate-steps.mjs';
 
 /** Base de la API (lazy: lee `CC_API_BASE` en cada llamada). Por defecto el proxy del shell; en K8s: `CC_API_BASE=http://localhost/api`. */
@@ -46,6 +46,19 @@ export async function authApiChecks() {
     const res = await fetch(`${apiBase()}/auth/me`, { headers: { Authorization: `Bearer ${adminToken}` } });
     if (res.status !== 200) return `esperado 200, recibido ${res.status}`;
     return (await res.json()).username === 'admin' || 'me no corresponde al usuario';
+  });
+
+  await checkFn('G-api-users-admin', 'GET /users y /roles (admin); enfermera1 403; medico1 en seed', async () => {
+    const headers = { Authorization: `Bearer ${adminToken}` };
+    const users = await fetch(`${apiBase()}/users`, { headers });
+    if (users.status !== 200) return `GET /users: ${users.status}`;
+    const list = await users.json();
+    if (!list.some((u) => u.username === 'medico1')) return 'seed sin medico1';
+    const roles = await fetch(`${apiBase()}/roles`, { headers });
+    if (roles.status !== 200) return `GET /roles: ${roles.status}`;
+    const nurse = await (await login('enfermera1', 'enfermera123')).json();
+    const denied = await fetch(`${apiBase()}/users`, { headers: { Authorization: `Bearer ${nurse.token}` } });
+    return denied.status === 403 || `enfermera1 /users: esperado 403, recibido ${denied.status}`;
   });
 
   await checkFn('G-api-401', 'token invalido o ausente: 401', async () => {
@@ -223,16 +236,11 @@ export async function careApiChecks(token) {
     return (ep.content.length > 0 && ep.content.every((t) => t.episodeId === 4)) || 'episodeId=4 no filtra';
   });
 
-  await knownDeviation('G-care-tareas-transicion', 'transicion invalida COMPLETED -> PENDING: el backend responde 400 problem+json (contrato) y no cambia la actividad', async () => {
+  await checkFn('G-care-tareas-transicion', 'transicion invalida COMPLETED -> PENDING: el backend responde 400 problem+json (contrato) y no cambia la actividad', async () => {
     const all = await (await get('/tasks?size=100')).json();
     const done = all.content.find((t) => t.status === 'COMPLETED');
     if (!done) return 'no hay actividad COMPLETED en el seed';
     const res = await send('PATCH', `/tasks/${done.id}/status`, { status: 'PENDING' });
-    if (res.ok) {
-      // El servidor acepto el retroceso: se restaura el estado para no dejar el seed alterado.
-      await send('PATCH', `/tasks/${done.id}/status`, { status: 'COMPLETED' });
-      return `PATCH COMPLETED -> PENDING devolvio ${res.status}; el contrato exige 400 (estado fuera del flujo permitido). La UI solo ofrece el siguiente estado valido, pero el servidor no lo impone.`;
-    }
     if (res.status !== 400) return `esperado 400, recibido ${res.status}`;
     return (res.headers.get('content-type') ?? '').includes('problem+json') || '400 sin problem+json';
   });
@@ -340,17 +348,35 @@ export async function shiftsApiChecks(adminToken) {
     return true;
   });
 
-  await knownDeviation('G-shifts-identidad', 'confirmar con receivedBy distinto al usuario autenticado: el backend lo rechaza (identidad verificada en backend)', async () => {
+  await checkFn('G-shifts-identidad', 'confirmar con receivedBy distinto al usuario autenticado: 400 problem+json (identidad verificada en backend)', async () => {
     const episodes = (await (await admin('GET', '/care-episodes?size=100')).json()).content.filter((e) => e.status === 'ACTIVE');
     const pending = (await (await admin('GET', '/tasks?status=PENDING&size=100')).json()).content;
     const episode = episodes.find((e) => !pending.some((t) => t.episodeId === e.id));
     if (!episode) return 'no hay un episodio activo sin actividades pendientes para la prueba';
     const handover = await (await nurse('POST', '/shift-handovers', { episodeId: episode.id, ...sbar })).json();
-    // admin intenta confirmar diciendo que recibe enfermera1.
     const spoof = await admin('POST', `/shift-handovers/${handover.id}/confirm`, { receivedBy: nurseLogin.user.id });
-    // Limpieza: si el intento fue rechazado, la entrega sigue pendiente y se confirma bien para no dejarla suelta.
-    if (!spoof.ok) await admin('POST', `/shift-handovers/${handover.id}/confirm`, { receivedBy: adminLogin.user.id });
-    return !spoof.ok || `el servidor acepto (${spoof.status}) que admin confirme a nombre de otro usuario; el contrato dice que la identidad se verifica en backend`;
+    if (spoof.status !== 400) return `esperado 400, recibido ${spoof.status}`;
+    if (!(spoof.headers.get('content-type') ?? '').includes('problem+json')) return '400 sin problem+json';
+    await admin('POST', `/shift-handovers/${handover.id}/confirm`, { receivedBy: adminLogin.user.id });
+    return true;
+  });
+
+  await checkFn('G-shifts-sin-receive', 'medico1 sin handovers:receive: 403 al confirmar', async () => {
+    const medico = await (await login('medico1', 'medico123')).json();
+    if (!medico.token) return 'login medico1 fallo (seed V16)';
+    if ((medico.user.permissions ?? []).includes('handovers:receive')) return 'medico1 no debe tener handovers:receive';
+    const episodes = (await (await admin('GET', '/care-episodes?size=100')).json()).content.filter((e) => e.status === 'ACTIVE');
+    const episode = episodes[0];
+    if (!episode) return 'sin episodios ACTIVE';
+    const handover = await (await nurse('POST', '/shift-handovers', { episodeId: episode.id, ...sbar })).json();
+    const denied = await fetch(`${apiBase()}/shift-handovers/${handover.id}/confirm`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${medico.token}` },
+      body: JSON.stringify({ receivedBy: medico.user.id }),
+    });
+    if (denied.status !== 403) return `esperado 403, recibido ${denied.status}`;
+    await admin('POST', `/shift-handovers/${handover.id}/confirm`, { receivedBy: adminLogin.user.id });
+    return true;
   });
 }
 /** IA y alta (B-5): borrador con fuentes sin escribir notas, caida de IA (docker stop) y alta solo con permiso. */
@@ -383,6 +409,18 @@ export async function aiDischargeApiChecks(adminToken) {
     }
     const after = await notesTotal();
     return after === before || `el borrador creo notas (${before} -> ${after})`;
+  });
+
+  await checkFn('G-ai-revision', 'POST /ai/episodes/{id}/summary/review registra decision y no crea notas', async () => {
+    const episode = await activeEpisode();
+    if (!episode) return 'sin episodio activo';
+    const before = await notesTotal();
+    const res = await admin('POST', `/ai/episodes/${episode.id}/summary/review`, { decision: 'ACCEPTED' });
+    if (res.status !== 201) return `esperado 201, recibido ${res.status}`;
+    const b = await res.json();
+    if (b.decision !== 'ACCEPTED' || b.episodeId !== episode.id || !b.reviewedBy) return 'forma distinta al contrato';
+    const after = await notesTotal();
+    return after === before || `la revision creo notas (${before} -> ${after})`;
   });
 
   await checkFn('G-ai-permisos', 'resumen de IA: sin token 401; episodio inexistente 404 problem+json; enfermera1 (ai:read) 200', async () => {

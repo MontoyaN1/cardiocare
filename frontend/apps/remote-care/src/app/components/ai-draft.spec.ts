@@ -57,7 +57,7 @@ describe('AiDraft (borrador pendiente de revisión humana)', () => {
     expect(el.textContent).toContain('Sin información disponible.');
   });
 
-  it('corregir marca el texto, aceptar solo cambia la pantalla y nada se envía al servidor ni se guarda como nota', async () => {
+  it('corregir marca el texto; aceptar registra CORRECTED/ACCEPTED y no guarda nota', async () => {
     const { fixture, http, el, button, generate } = await setup();
     await generate(draft);
     button('Corregir')?.click();
@@ -70,20 +70,24 @@ describe('AiDraft (borrador pendiente de revisión humana)', () => {
     expect(el.textContent).toContain('FC 90 lpm (revisada)');
     expect(el.textContent).toContain('Corregido');
     button('Aceptar')?.click();
+    const review = await nextMatch(fixture, http, isMethod('POST', `${SUMMARY}/review`));
+    expect(review.request.body.decision).toBe('CORRECTED');
+    review.flush({ id: 1, episodeId: 4, decision: 'CORRECTED', reviewedBy: 'admin', reviewedAt: '2026-12-12T12:00:00Z' }, { status: 201, statusText: 'Created' });
     await until(fixture, () => el.querySelector('[data-testid="ai-accepted"]') !== null);
     expect(el.querySelector('[data-testid="ai-marker"]')?.textContent).toContain('revisado por ti, no guardado');
     expect(el.textContent).toContain('no se guardó en el expediente');
     expect(button('Aceptar')).toBeUndefined();
-    http.expectNone(() => true);
   });
 
-  it('descartar elimina el borrador de la pantalla sin llamar al servidor', async () => {
+  it('descartar registra DISCARDED y limpia la pantalla', async () => {
     const { fixture, http, el, button, generate } = await setup();
     await generate(draft);
     button('Descartar')?.click();
+    const review = await nextMatch(fixture, http, isMethod('POST', `${SUMMARY}/review`));
+    expect(review.request.body.decision).toBe('DISCARDED');
+    review.flush({ id: 2, episodeId: 4, decision: 'DISCARDED', reviewedBy: 'admin', reviewedAt: '2026-12-12T12:00:00Z' }, { status: 201, statusText: 'Created' });
     await until(fixture, () => el.querySelector('[data-testid="ai-draft"]') === null);
     expect(el.textContent).not.toContain('FC 88 lpm');
-    http.expectNone(() => true);
   });
 
   it('con la IA caída (UNAVAILABLE) avisa con un mensaje claro, sin borrador y sin mostrar texto del servidor', async () => {

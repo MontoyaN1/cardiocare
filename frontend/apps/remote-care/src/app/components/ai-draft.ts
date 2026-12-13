@@ -15,9 +15,9 @@ function requestErrorMessage(error: unknown): string {
 }
 
 /**
- * Borrador de resumen de CardioCare AI (RF-16). Siempre pendiente de revisión humana: aceptar, corregir
- * y descartar ocurren SOLO en esta pantalla; el borrador jamás se envía al servidor ni se guarda como nota.
- * Si la IA no está disponible, el resto del seguimiento sigue operando (RNF-12).
+ * Borrador de resumen de CardioCare AI (RF-16). Siempre pendiente de revisión humana.
+ * Aceptar/corregir/descartar registran la decisión en el backend (trazabilidad) pero
+ * jamás crean una nota clínica. Si la IA no está disponible, el resto sigue (RNF-12).
  */
 @Component({
   selector: 'cc-ai-draft',
@@ -125,6 +125,8 @@ export class AiDraft {
   protected readonly sections = signal<AiSeccion[]>([]);
   protected readonly review = signal<Review>('pending');
   protected readonly editing = signal(false);
+  /** True si la persona editó textos antes de aceptar (decisión CORRECTED en el backend). */
+  protected readonly wasCorrected = signal(false);
 
   protected readonly originals = computed(() => this.draft()?.sections ?? []);
 
@@ -141,6 +143,7 @@ export class AiDraft {
         this.sections.set(draft.status === 'OK' ? (draft.sections ?? []).map((s) => ({ ...s, items: s.items.map((i) => ({ ...i })) })) : []);
         this.review.set('pending');
         this.editing.set(false);
+        this.wasCorrected.set(false);
         this.loading.set(false);
       },
       error: (error) => {
@@ -151,20 +154,41 @@ export class AiDraft {
   }
 
   protected setText(section: number, item: number, text: string): void {
+    this.wasCorrected.set(true);
     this.sections.update((all) =>
       all.map((s, si) => (si !== section ? s : { ...s, items: s.items.map((i, ii) => (ii === item ? { ...i, text } : i)) })),
     );
   }
 
   protected accept(): void {
-    this.review.set('accepted');
+    const ep = this.episodeId();
+    const decision = this.wasCorrected() ? 'CORRECTED' : 'ACCEPTED';
+    this.api.reviewAiDraft(ep, decision).subscribe({
+      next: () => {
+        this.review.set('accepted');
+        this.notice.show(
+          decision === 'CORRECTED'
+            ? 'Corrección registrada (no se guardó como nota).'
+            : 'Borrador aceptado en pantalla (no se guardó como nota).',
+          'info',
+        );
+      },
+      error: () => this.notice.show('No se pudo registrar la revisión.', 'error'),
+    });
   }
 
   protected discard(): void {
-    this.draft.set(null);
-    this.sections.set([]);
-    this.review.set('pending');
-    this.editing.set(false);
-    this.notice.show('Borrador descartado.', 'info');
+    const ep = this.episodeId();
+    this.api.reviewAiDraft(ep, 'DISCARDED').subscribe({
+      next: () => {
+        this.draft.set(null);
+        this.sections.set([]);
+        this.review.set('pending');
+        this.editing.set(false);
+        this.wasCorrected.set(false);
+        this.notice.show('Borrador descartado.', 'info');
+      },
+      error: () => this.notice.show('No se pudo registrar el descarte.', 'error'),
+    });
   }
 }

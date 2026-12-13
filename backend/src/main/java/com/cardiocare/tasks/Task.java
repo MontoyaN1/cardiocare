@@ -1,5 +1,6 @@
 package com.cardiocare.tasks;
 
+import com.cardiocare.common.BadRequestException;
 import com.cardiocare.episodes.CareEpisode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -71,6 +72,22 @@ public class Task {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    /** Flujo permitido: PENDING → IN_PROGRESS → COMPLETED (contrato RF-11). */
+    public void transitionTo(TaskStatus next) {
+        TaskStatus current;
+        try {
+            current = TaskStatus.valueOf(status);
+        } catch (IllegalArgumentException ex) {
+            throw new BadRequestException("estado actual desconocido");
+        }
+        boolean ok = (current == TaskStatus.PENDING && next == TaskStatus.IN_PROGRESS)
+                || (current == TaskStatus.IN_PROGRESS && next == TaskStatus.COMPLETED);
+        if (!ok) {
+            throw new BadRequestException("estado fuera del flujo permitido");
+        }
+        this.status = next.name();
     }
 
     public Instant getDueDate() {

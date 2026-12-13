@@ -71,6 +71,14 @@ export class CareApi {
     return this.http.post<AiBorrador>(`${API_BASE_URL}/ai/episodes/${episodeId}/summary`, null);
   }
 
+  /** Registra la decisión humana sobre el borrador (no crea notas clínicas). */
+  reviewAiDraft(episodeId: number, decision: 'ACCEPTED' | 'CORRECTED' | 'DISCARDED', comment?: string) {
+    return this.http.post(`${API_BASE_URL}/ai/episodes/${episodeId}/summary/review`, {
+      decision,
+      comment: comment ?? null,
+    });
+  }
+
   changeTaskStatus(id: number, status: EstadoTarea): Observable<Tarea> {
     return this.http.patch<Tarea>(`${TASKS_URL}/${id}/status`, { status });
   }

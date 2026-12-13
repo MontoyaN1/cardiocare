@@ -11,12 +11,13 @@ info:
       quitar forma existente = major (se coordina en fase).
     - Errores uniformes con ProblemDetail (RFC 7807 / formato nativo de Spring Boot 4).
     - Datos 100% ficticios; la autorización se valida en el backend, nunca en el cliente.
-  version: 0.5.0
+  version: 0.6.0
 servers:
   - url: http://localhost:8080/api
     description: Backend Spring Boot local (desde la Fase 1)
 tags:
   - name: auth
+  - name: admin
   - name: patients
   - name: episodes
   - name: tasks
@@ -48,6 +49,71 @@ paths:
                 $ref: '#/components/schemas/TokenResponse'
         '401':
           $ref: '#/components/responses/NoAutorizado'
+
+  /users:
+    get:
+      tags: [admin]
+      summary: Lista usuarios ficticios del prototipo (paso 1 demo §14)
+      description: Requiere permiso `users:read` (ADMIN).
+      responses:
+        '200':
+          description: Lista de usuarios (sin hashes de contraseña)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UsuarioDetalle'
+        '403':
+          $ref: '#/components/responses/Prohibido'
+    post:
+      tags: [admin]
+      summary: Registra un usuario ficticio con uno o más roles (RF-01 / demo §14)
+      description: Requiere permiso `users:write` (ADMIN). La contraseña se almacena hasheada.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsuarioNuevo'
+      responses:
+        '201':
+          description: Usuario creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsuarioDetalle'
+        '400':
+          description: Datos inválidos o roles desconocidos
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          $ref: '#/components/responses/Prohibido'
+        '409':
+          description: El nombre de usuario ya existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
+  /roles:
+    get:
+      tags: [admin]
+      summary: Lista roles disponibles para asignar a usuarios
+      description: Requiere permiso `users:read` (ADMIN).
+      responses:
+        '200':
+          description: Roles del prototipo
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RolDetalle'
+        '403':
+          $ref: '#/components/responses/Prohibido'
 
   /auth/me:
     get:
@@ -412,6 +478,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HandoverDetalle'
+        '400':
+          description: receivedBy no coincide con el usuario autenticado (identidad verificada en backend)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          $ref: '#/components/responses/Prohibido'
         '404':
           $ref: '#/components/responses/NoEncontrado'
         '409':
@@ -530,6 +604,37 @@ paths:
         '404':
           $ref: '#/components/responses/NoEncontrado'
 
+  /ai/episodes/{id}/summary/review:
+    post:
+      tags: [ai]
+      summary: |
+        Registra la decisión humana sobre el último borrador de resumen (aceptar,
+        corregir o descartar). No crea notas clínicas: solo deja trazabilidad de la
+        revisión (regla dura 6).
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiRevisionRequest'
+      responses:
+        '201':
+          description: Revisión registrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiRevisionDetalle'
+        '400':
+          description: Decisión inválida
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -570,6 +675,12 @@ components:
             $ref: '#/components/schemas/ProblemDetail'
     NoEncontrado:
       description: Recurso inexistente
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    Prohibido:
+      description: Autenticado pero sin permiso para la operación
       content:
         application/problem+json:
           schema:
@@ -640,6 +751,95 @@ components:
           items:
             type: string
       required: [id, username, roles]
+
+    UsuarioDetalle:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        username:
+          type: string
+        fullName:
+          type: string
+        enabled:
+          type: boolean
+        roles:
+          type: array
+          items:
+            type: string
+      required: [id, username, fullName, enabled, roles]
+
+    UsuarioNuevo:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          minLength: 6
+          maxLength: 72
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 150
+        roles:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          description: Nombres de roles existentes (ADMIN, ENFERMERO, MEDICO, …)
+      required: [username, password, fullName, roles]
+
+    RolDetalle:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+      required: [name]
+
+    AiRevisionRequest:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum: [ACCEPTED, CORRECTED, DISCARDED]
+          description: Decisión humana sobre el borrador (no crea notas clínicas)
+        comment:
+          type: string
+          maxLength: 500
+          description: Comentario opcional (p. ej. corrección aplicada en pantalla)
+      required: [decision]
+
+    AiRevisionDetalle:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        episodeId:
+          type: integer
+          format: int64
+        decision:
+          type: string
+          enum: [ACCEPTED, CORRECTED, DISCARDED]
+        comment:
+          type: string
+          nullable: true
+        reviewedBy:
+          type: string
+          description: username de quien revisó
+        reviewedAt:
+          type: string
+          format: date-time
+      required: [id, episodeId, decision, reviewedBy, reviewedAt]
 
     PacienteNuevo:
       type: object

@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -15,7 +17,11 @@ describe('remote-admin', () => {
     sessionStorage.clear();
     TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([{ path: 'admin', children: routes }, { path: '', pathMatch: 'full', children: [] }])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'admin', children: routes }, { path: '', pathMatch: 'full', children: [] }]),
+      ],
     });
   });
 
@@ -28,15 +34,29 @@ describe('remote-admin', () => {
     expect(el.textContent).toContain('ADMIN');
     const groups = Array.from(el.querySelectorAll('.groups > li')).map((li) => li.querySelector('h3')?.textContent?.trim());
     expect(groups).toEqual(['Actividades', 'Entregas de turno', 'Pacientes']);
-    expect(el.querySelector('.groups > li:last-child')?.textContent).toContain('read');
-    expect(el.querySelector('.groups > li:last-child')?.textContent).toContain('write');
   });
 
-  it('aclara el alcance limitado: sin endpoints de usuarios/roles en el contrato', async () => {
+  it('con users:read carga la lista de usuarios del contrato', async () => {
+    login(['ADMIN'], ['users:read', 'users:write']);
+    const harness = await RouterTestingHarness.create();
+    const http = TestBed.inject(HttpTestingController);
+    await harness.navigateByUrl('/admin');
+    http.expectOne('/api/users').flush([{ id: 1, username: 'admin', fullName: 'Admin', enabled: true, roles: ['ADMIN'] }]);
+    http.expectOne('/api/roles').flush([{ name: 'ENFERMERO', description: 'x' }]);
+    await harness.detectChanges();
+    const el = harness.routeNativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="admin-users"]')).toBeTruthy();
+    expect(el.querySelector('[data-testid="admin-user-list"]')?.textContent).toContain('admin');
+    expect(el.querySelector('[data-testid="admin-scope"]')).toBeNull();
+  });
+
+  it('sin users:read aclara que falta el permiso', async () => {
     login(['ADMIN']);
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/admin');
-    expect((harness.routeNativeElement as HTMLElement).querySelector('[data-testid="admin-scope"]')?.textContent).toContain('contrato');
+    expect((harness.routeNativeElement as HTMLElement).querySelector('[data-testid="admin-scope"]')?.textContent).toContain(
+      'users:read',
+    );
   });
 
   it('quien no es ADMIN no ve el módulo aunque tenga permisos', async () => {

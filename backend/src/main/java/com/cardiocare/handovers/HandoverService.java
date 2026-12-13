@@ -1,8 +1,10 @@
 package com.cardiocare.handovers;
 
 import com.cardiocare.audit.AuditService;
+import com.cardiocare.common.BadRequestException;
 import com.cardiocare.common.ConflictException;
 import com.cardiocare.common.NotFoundException;
+import com.cardiocare.users.User;
 import com.cardiocare.common.PageResponse;
 import com.cardiocare.episodes.CareEpisode;
 import com.cardiocare.episodes.CareEpisodeRepository;
@@ -66,8 +68,13 @@ public class HandoverService {
     HandoverDetail confirm(Long id, HandoverConfirmRequest request, String username) {
         ShiftHandover handover = handovers.findById(id)
                 .orElseThrow(() -> new NotFoundException("entrega de turno no encontrada: " + id));
+        User authenticated = users.findByUsername(username).orElseThrow();
         users.findById(request.receivedBy())
                 .orElseThrow(() -> new NotFoundException("usuario no encontrado: " + request.receivedBy()));
+        // Identidad verificada en backend: receivedBy debe ser quien confirma (contrato ConfirmacionHandover).
+        if (!authenticated.getId().equals(request.receivedBy())) {
+            throw new BadRequestException("receivedBy debe coincidir con el usuario autenticado");
+        }
         if (handover.getReceivedAt() != null) {
             throw new ConflictException("la entrega ya fue confirmada");
         }

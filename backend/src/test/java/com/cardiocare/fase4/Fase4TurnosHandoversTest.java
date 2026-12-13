@@ -32,9 +32,13 @@ class Fase4TurnosHandoversTest {
     JdbcTemplate jdbc;
 
     private String bearer() throws Exception {
+        return bearerAs("admin", "admin123");
+    }
+
+    private String bearerAs(String username, String password) throws Exception {
         String response = mvc.perform(post("/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"admin\",\"password\":\"admin123\"}"))
+                        .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return "Bearer " + response.replaceAll(".*\"token\":\"([^\"]+)\".*", "$1");
@@ -78,6 +82,17 @@ class Fase4TurnosHandoversTest {
         mvc.perform(patch("/tasks/1/status").header("Authorization", bearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"EXPLOTA\"}"))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(patch("/tasks/1/status").header("Authorization", bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"COMPLETED\"}"))
+                .andExpect(status().isOk());
+
+        // Retroceso COMPLETED → PENDING fuera del flujo (contrato 400).
+        mvc.perform(patch("/tasks/1/status").header("Authorization", bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"PENDING\"}"))
                 .andExpect(status().isBadRequest());
     }
 
@@ -171,7 +186,9 @@ class Fase4TurnosHandoversTest {
         int handoverId = Integer.parseInt(creado.replaceAll(".*\"id\":(\\d+).*", "$1"));
         int enfermera1 = idDe("enfermera1");
 
-        mvc.perform(post("/shift-handovers/" + handoverId + "/confirm").header("Authorization", bearer())
+        // Identidad: quien confirma debe ser receivedBy (token de enfermera1).
+        mvc.perform(post("/shift-handovers/" + handoverId + "/confirm")
+                        .header("Authorization", bearerAs("enfermera1", "enfermera123"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"receivedBy\":" + enfermera1 + "}"))
                 .andExpect(status().isOk())
@@ -184,7 +201,8 @@ class Fase4TurnosHandoversTest {
                 """, Integer.class, enfermera1);
         assertThat(transferidas).isGreaterThanOrEqualTo(2);
 
-        mvc.perform(post("/shift-handovers/" + handoverId + "/confirm").header("Authorization", bearer())
+        mvc.perform(post("/shift-handovers/" + handoverId + "/confirm")
+                        .header("Authorization", bearerAs("enfermera1", "enfermera123"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"receivedBy\":" + enfermera1 + "}"))
                 .andExpect(status().isConflict());
@@ -234,7 +252,8 @@ class Fase4TurnosHandoversTest {
                 .andReturn().getResponse().getContentAsString();
         int handoverId = Integer.parseInt(creado.replaceAll(".*\"id\":(\\d+).*", "$1"));
 
-        mvc.perform(post("/shift-handovers/" + handoverId + "/confirm").header("Authorization", bearer())
+        mvc.perform(post("/shift-handovers/" + handoverId + "/confirm")
+                        .header("Authorization", bearerAs("enfermera1", "enfermera123"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"receivedBy\":" + idDe("enfermera1") + "}"))
                 .andExpect(status().isOk());
@@ -242,5 +261,26 @@ class Fase4TurnosHandoversTest {
         Integer registros = jdbc.queryForObject(
                 "SELECT count(*) FROM audit_logs WHERE action = 'HANDOVER_CONFIRMED'", Integer.class);
         assertThat(registros).isGreaterThanOrEqualTo(1);
+    }
+
+    @Test
+    void confirmar_receivedByDistinto_400() throws Exception {
+        String creado = mvc.perform(post("/shift-handovers").header("Authorization", bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"episodeId":1,
+                                 "situation":"S",
+                                 "background":"B",
+                                 "assessment":"A",
+                                 "recommendation":"R"}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int handoverId = Integer.parseInt(creado.replaceAll(".*\"id\":(\\d+).*", "$1"));
+
+        mvc.perform(post("/shift-handovers/" + handoverId + "/confirm").header("Authorization", bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"receivedBy\":" + idDe("enfermera1") + "}"))
+                .andExpect(status().isBadRequest());
     }
 }

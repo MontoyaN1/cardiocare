@@ -65,4 +65,17 @@ public class User {
     public Set<Role> getRoles() {
         return roles;
     }
+
+    protected User() {
+    }
+
+    public User(String username, String passwordHash, String fullName) {
+        this.username = username;
+        this.passwordHash = passwordHash;
+        this.fullName = fullName;
+    }
+
+    public void assignRole(Role role) {
+        roles.add(role);
+    }
 }

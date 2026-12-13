@@ -37,3 +37,26 @@
   padding: 0;
   list-style: none;
 }
+
+.user-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--cc-space-2);
+}
+
+.form {
+  max-width: min(100%, 28rem);
+}
+
+.cc-field {
+  display: grid;
+  gap: var(--cc-space-1);
+}
+
+.cc-field input,
+.cc-field select {
+  width: 100%;
+  min-height: var(--cc-hit-min, 2.75rem);
+}
