@@ -42,11 +42,10 @@ Commits: `24ee656` (merge development) · `01981ab` (K8s unificado) · + cierre 
 6. [x] `docker compose up --build` (proyecto `cc-b7` en gate:b7).
 7. [x] Sin datos reales; prototipo educativo (seed `admin` / `enfermera1`).
 
-## Deuda P1/P2 (sin arreglar en el empalme)
+## Deuda P1/P2
 
-- Transición `COMPLETED→PENDING` aceptada (WARN).
-- `receivedBy` no atado al JWT (WARN).
-- Sin CRUD `/users`/`/roles`; aceptar/descartar borrador IA solo en cliente; sin usuario `medico1` en seed.
+Cerrada en `00a0a68` — ver `docs/reportes/deuda-empalme-cerrada.md` (contrato v0.6.0).
+Opcional aún abierto: `GET /care-episodes/{id}`.
 
 ## Nota de entorno (esta máquina)
 
