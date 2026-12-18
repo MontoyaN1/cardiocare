@@ -32,7 +32,10 @@ export type PaginaTareas = Schemas['PaginaTareas'];
 
 export type Turno = Schemas['TurnoDetalle'];
 export type TurnoNuevo = Schemas['TurnoNuevo'];
+export type TurnoActualizacion = Schemas['TurnoNuevo'];
 export type AsignacionTurno = Schemas['AsignacionTurno'];
+export type AsignacionTurnoDetalle = Schemas['AsignacionTurnoDetalle'];
+export type ProfesionalTurno = Schemas['ProfesionalTurno'];
 export type PaginaTurnos = Schemas['PaginaTurnos'];
 
 export type Handover = Schemas['HandoverDetalle'];

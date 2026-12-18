@@ -36,11 +36,22 @@ const num = (v: number | null | undefined): string => (v === null || v === undef
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './section.css',
   template: `
-    <section class="cc-stack" aria-labelledby="vitals-title">
-      <h2 id="vitals-title" class="cc-title">Signos vitales</h2>
+    <section class="cc-stack" [attr.aria-labelledby]="showTitle() ? 'vitals-title' : null" [attr.aria-label]="showTitle() ? null : 'Signos vitales'">
+      @if (showTitle()) {
+        <h2 id="vitals-title" class="cc-title">Signos vitales</h2>
+      }
 
       @if (canWrite() && !closed()) {
-        <form class="cc-card cc-stack" novalidate (submit)="onSubmit($event)" aria-label="Registrar signos vitales">
+        <form
+          class="register cc-stack"
+          [class.cc-card]="showTitle()"
+          novalidate
+          (submit)="onSubmit($event)"
+          aria-label="Registrar signos vitales"
+        >
+          @if (!showTitle()) {
+            <p class="cc-muted">Complete las medidas y registre. La tendencia y el historial quedan abajo.</p>
+          }
           <div class="fields">
             @for (v of fields; track v.key) {
               <cc-field [label]="v.label + ' (' + v.unit + ')'" [inputId]="'vs-' + v.key" [hint]="v.min + '–' + v.max" [error]="error(v)">
@@ -76,7 +87,8 @@ const num = (v: number | null | undefined): string => (v === null || v === undef
         @if (sorted().length === 0) {
           <cc-state kind="empty" message="Aún no hay signos vitales registrados." />
         } @else {
-          <div class="cc-stack">
+          <div class="cc-stack history">
+            <h3 class="cc-title">Historial y tendencia</h3>
             <div class="metric cc-cluster">
               <label class="cc-label" for="vs-metric">Tendencia de</label>
               <select id="vs-metric" class="cc-input" (change)="metric.set(asKey($event))">
@@ -86,42 +98,41 @@ const num = (v: number | null | undefined): string => (v === null || v === undef
               </select>
             </div>
             <cc-trend-chart [points]="points()" [label]="current().label" [unit]="current().unit" />
-          </div>
-
-          <div class="cc-table-wrap">
-            <table class="cc-table">
-              <caption class="cc-visually-hidden">
-                Registros de signos vitales, del más reciente al más antiguo
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Fecha</th>
-                  <th scope="col">Presión (mmHg)</th>
-                  <th scope="col">FC (lpm)</th>
-                  <th scope="col">FR (rpm)</th>
-                  <th scope="col">SatO₂ (%)</th>
-                  <th scope="col">Temp. (°C)</th>
-                  <th scope="col">Profesional</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (r of sorted(); track r.id) {
+            <div class="cc-table-wrap">
+              <table class="cc-table">
+                <caption class="cc-visually-hidden">
+                  Registros de signos vitales, del más reciente al más antiguo
+                </caption>
+                <thead>
                   <tr>
-                    <td data-label="Fecha">{{ dateTime(r.recordedAt) }}</td>
-                    <td data-label="Presión">{{ pressure(r) }}</td>
-                    <td data-label="FC">{{ n(r.heartRate) }}</td>
-                    <td data-label="FR">{{ n(r.respiratoryRate) }}</td>
-                    <td data-label="SatO₂">{{ n(r.oxygenSaturation) }}</td>
-                    <td data-label="Temp.">{{ n(r.temperature) }}</td>
-                    <td data-label="Profesional">#{{ r.professionalId }}</td>
+                    <th scope="col">Fecha</th>
+                    <th scope="col">Presión (mmHg)</th>
+                    <th scope="col">FC (lpm)</th>
+                    <th scope="col">FR (rpm)</th>
+                    <th scope="col">SatO₂ (%)</th>
+                    <th scope="col">Temp. (°C)</th>
+                    <th scope="col">Profesional</th>
                   </tr>
-                }
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  @for (r of sorted(); track r.id) {
+                    <tr>
+                      <td data-label="Fecha">{{ dateTime(r.recordedAt) }}</td>
+                      <td data-label="Presión">{{ pressure(r) }}</td>
+                      <td data-label="FC">{{ n(r.heartRate) }}</td>
+                      <td data-label="FR">{{ n(r.respiratoryRate) }}</td>
+                      <td data-label="SatO₂">{{ n(r.oxygenSaturation) }}</td>
+                      <td data-label="Temp.">{{ n(r.temperature) }}</td>
+                      <td data-label="Profesional">#{{ r.professionalId }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            @if (records.value().totalElements > records.value().content.length) {
+              <p class="cc-muted">Se muestran los primeros {{ records.value().content.length }} de {{ records.value().totalElements }} registros.</p>
+            }
           </div>
-          @if (records.value().totalElements > records.value().content.length) {
-            <p class="cc-muted">Se muestran los primeros {{ records.value().content.length }} de {{ records.value().totalElements }} registros.</p>
-          }
         }
       }
     </section>
@@ -134,6 +145,7 @@ export class VitalsSection {
 
   readonly episodeId = input.required<number>();
   readonly closed = input(false);
+  readonly showTitle = input(true);
 
   protected readonly fields = VITAL_FIELDS;
   protected readonly dateTime = formatDateTime;

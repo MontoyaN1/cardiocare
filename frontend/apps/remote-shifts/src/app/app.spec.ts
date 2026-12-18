@@ -29,10 +29,11 @@ describe('remote-shifts (rutas)', () => {
     await harness.navigateByUrl('/shifts');
     const http = TestBed.inject(HttpTestingController);
     (await nextMatch(harness.fixture, http, isGet('/api/shifts'))).flush(page([fakeShift(1)]));
+    (await nextMatch(harness.fixture, http, isGet('/api/shift-staff'))).flush([]);
     await settle(harness.fixture);
     const el = harness.routeNativeElement as HTMLElement;
     expect(el.querySelector('cc-shift-list')).not.toBeNull();
-    expect(Array.from(el.querySelectorAll('nav a')).map((a) => a.textContent?.trim())).toEqual(['Turnos', 'Entregas de turno']);
+    expect(Array.from(el.querySelectorAll('nav a')).map((a) => a.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Turnos', 'Entregas']);
   });
 
   it('sin shifts:read no se muestra la lista de turnos', async () => {

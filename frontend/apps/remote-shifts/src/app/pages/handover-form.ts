@@ -1,8 +1,8 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { FieldTree, form, FormField, maxLength, required, submit, validate } from '@angular/forms/signals';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Field, formatDateTime, NoticeService, PaginaEpisodios, SessionStore } from '@cardiocare/shared';
+import { ActivatedRoute, Router } from '@angular/router';
+import { Field, formatDateTime, Icon, NoticeService, PaginaEpisodios, SessionStore } from '@cardiocare/shared';
 import { EPISODES_URL, SBAR_SECTIONS, SbarKey, ShiftsApi } from '../data/shifts.api';
 
 export const SBAR_MAX_LENGTH = 4000;
@@ -20,46 +20,63 @@ function saveErrorMessage(error: unknown): string {
 /** Prepara una entrega de turno con las 4 secciones SBAR obligatorias (RF-13). */
 @Component({
   selector: 'cc-handover-form',
-  imports: [FormField, Field, RouterLink],
+  imports: [FormField, Field, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './handover-form.css',
   template: `
-    <section class="cc-stack">
-      <h1 class="cc-title">Nueva entrega de turno</h1>
-      <p class="cc-muted">Cada sección es obligatoria. La entrega queda pendiente hasta que otro profesional confirme la recepción.</p>
+    <div class="cc-stack" [class.cc-card]="!embedded()">
+      @if (!embedded()) {
+        <header class="cc-toolbar">
+          <h1 class="cc-title">Agregar entrega</h1>
+        </header>
+      }
+      <form class="cc-stack" novalidate data-testid="handover-form" (submit)="onSubmit($event)">
+      @if (episodes.hasValue() && activeEpisodes().length > 0) {
+        <cc-field label="Episodio" inputId="ho-episode" [required]="true" [error]="error(f.episodeId)">
+          <select id="ho-episode" class="cc-input" [formField]="f.episodeId" [attr.aria-invalid]="!!error(f.episodeId)">
+            <option value="">Selecciona un episodio</option>
+            @for (e of activeEpisodes(); track e.id) {
+              <option [value]="'' + e.id">Episodio #{{ e.id }} · ingreso {{ dateTime(e.admissionDate) }}</option>
+            }
+          </select>
+        </cc-field>
+      } @else {
+        <cc-field label="Episodio (identificador)" inputId="ho-episode" [required]="true" [error]="error(f.episodeId)">
+          <input
+            id="ho-episode"
+            class="cc-input"
+            inputmode="numeric"
+            autocomplete="off"
+            [formField]="f.episodeId"
+            [attr.aria-invalid]="!!error(f.episodeId)"
+          />
+        </cc-field>
+      }
 
-      <form class="cc-card cc-stack" novalidate (submit)="onSubmit($event)">
-        @if (episodes.hasValue() && activeEpisodes().length > 0) {
-          <cc-field label="Episodio" inputId="ho-episode" [required]="true" [error]="error(f.episodeId)">
-            <select id="ho-episode" class="cc-input" [formField]="f.episodeId" [attr.aria-invalid]="!!error(f.episodeId)">
-              <option value="">Selecciona un episodio</option>
-              @for (e of activeEpisodes(); track e.id) {
-                <option [value]="'' + e.id">Episodio #{{ e.id }} · ingreso {{ dateTime(e.admissionDate) }}</option>
-              }
-            </select>
-          </cc-field>
-        } @else {
-          <cc-field label="Episodio (identificador)" inputId="ho-episode" [required]="true" [error]="error(f.episodeId)">
-            <input id="ho-episode" class="cc-input" inputmode="numeric" autocomplete="off" [formField]="f.episodeId" [attr.aria-invalid]="!!error(f.episodeId)" />
-          </cc-field>
+      @for (s of sections; track s.key) {
+        <cc-field [label]="s.letter + ' — ' + s.title" [inputId]="'ho-' + s.key" [hint]="s.hint" [required]="true" [error]="error(f[s.key])">
+          <textarea [id]="'ho-' + s.key" class="cc-input" rows="3" [formField]="f[s.key]" [attr.aria-invalid]="!!error(f[s.key])"></textarea>
+        </cc-field>
+      }
+
+      @if (formError()) {
+        <p class="cc-alert cc-alert--error" role="alert" data-testid="handover-error">{{ formError() }}</p>
+      }
+
+      <div class="cc-actions">
+        <button class="cc-btn cc-btn--primary cc-hit" type="submit" [disabled]="saving()">
+          <cc-icon name="send" />
+          {{ saving() ? 'Guardando…' : 'Registrar entrega' }}
+        </button>
+        @if (!embedded()) {
+          <button class="cc-btn cc-btn--ghost cc-hit" type="button" (click)="onCancel()">
+            <cc-icon name="x" />
+            Cancelar
+          </button>
         }
-
-        @for (s of sections; track s.key) {
-          <cc-field [label]="s.letter + ' — ' + s.title" [inputId]="'ho-' + s.key" [hint]="s.hint" [required]="true" [error]="error(f[s.key])">
-            <textarea [id]="'ho-' + s.key" class="cc-input" rows="3" [formField]="f[s.key]" [attr.aria-invalid]="!!error(f[s.key])"></textarea>
-          </cc-field>
-        }
-
-        @if (formError()) {
-          <p class="cc-alert cc-alert--error" role="alert" data-testid="handover-error">{{ formError() }}</p>
-        }
-
-        <div class="actions cc-cluster">
-          <button class="cc-btn cc-btn--primary cc-hit" type="submit" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Registrar entrega' }}</button>
-          <a class="cc-btn cc-hit" routerLink="..">Cancelar</a>
-        </div>
+      </div>
       </form>
-    </section>
+    </div>
   `,
 })
 export class HandoverForm {
@@ -69,6 +86,11 @@ export class HandoverForm {
   private readonly notice = inject(NoticeService);
   private readonly session = inject(SessionStore);
 
+  /** true = vive dentro de un modal (emite eventos); false = página suelta (navega). */
+  readonly embedded = input(false);
+  readonly saved = output<void>();
+  readonly cancelled = output<void>();
+
   protected readonly sections = SBAR_SECTIONS;
   protected readonly dateTime = formatDateTime;
 
@@ -76,7 +98,9 @@ export class HandoverForm {
   protected readonly episodes = httpResource<PaginaEpisodios>(() =>
     this.session.can({ permissions: ['episodes:read'] }) ? { url: EPISODES_URL, params: { size: 100 } } : undefined,
   );
-  protected readonly activeEpisodes = computed(() => (this.episodes.hasValue() ? this.episodes.value().content.filter((e) => e.status === 'ACTIVE') : []));
+  protected readonly activeEpisodes = computed(() =>
+    this.episodes.hasValue() ? this.episodes.value().content.filter((e) => e.status === 'ACTIVE') : [],
+  );
 
   protected readonly model = signal<Record<'episodeId' | SbarKey, string>>({
     episodeId: '',
@@ -105,6 +129,14 @@ export class HandoverForm {
     return state.touched() ? (state.errors()[0]?.message ?? null) : null;
   }
 
+  protected onCancel(): void {
+    if (this.embedded()) {
+      this.cancelled.emit();
+      return;
+    }
+    void this.router.navigate(['..'], { relativeTo: this.route });
+  }
+
   protected onSubmit(event: Event): void {
     event.preventDefault();
     void submit(this.f, async () => {
@@ -124,7 +156,11 @@ export class HandoverForm {
             .subscribe({ next: () => resolve(), error: reject }),
         );
         this.notice.show('Entrega registrada; queda pendiente de confirmación de recepción.', 'info');
-        await this.router.navigate(['..'], { relativeTo: this.route });
+        if (this.embedded()) {
+          this.saved.emit();
+        } else {
+          await this.router.navigate(['..'], { relativeTo: this.route });
+        }
       } catch (error) {
         this.formError.set(saveErrorMessage(error));
       } finally {

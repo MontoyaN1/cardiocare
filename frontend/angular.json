@@ -57,6 +57,11 @@
               {
                 "glob": "**/*",
                 "input": "apps/shell/public"
+              },
+              {
+                "glob": "**/*",
+                "input": "imagenes",
+                "output": "imagenes"
               }
             ],
             "styles": [

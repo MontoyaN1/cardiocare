@@ -22,6 +22,13 @@ export interface UsuarioNuevo {
   roles: string[];
 }
 
+export interface UsuarioActualizacion {
+  fullName: string;
+  password?: string;
+  enabled?: boolean;
+  roles: string[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class AdminApi {
   private readonly http = inject(HttpClient);
@@ -36,5 +43,13 @@ export class AdminApi {
 
   createUser(body: UsuarioNuevo): Observable<UsuarioDetalle> {
     return this.http.post<UsuarioDetalle>('/api/users', body);
+  }
+
+  updateUser(id: number, body: UsuarioActualizacion): Observable<UsuarioDetalle> {
+    return this.http.patch<UsuarioDetalle>(`/api/users/${id}`, body);
+  }
+
+  disableUser(id: number): Observable<UsuarioDetalle> {
+    return this.http.delete<UsuarioDetalle>(`/api/users/${id}`);
   }
 }

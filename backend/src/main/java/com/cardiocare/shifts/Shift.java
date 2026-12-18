@@ -52,4 +52,10 @@ public class Shift {
     public Instant getEndsAt() {
         return endsAt;
     }
+
+    public void update(String name, Instant startsAt, Instant endsAt) {
+        this.name = name;
+        this.startsAt = startsAt;
+        this.endsAt = endsAt;
+    }
 }

@@ -6,11 +6,9 @@ import { Routes } from '@angular/router';
   selector: 'cc-remote-unavailable',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="cc-card cc-stack" role="alert">
+    <section class="cc-card cc-stack cc-stack--center" role="alert">
       <h2 class="cc-title">Módulo no disponible</h2>
-      <p class="cc-prose">
-        No se pudo cargar este módulo. El resto de la aplicación sigue funcionando; inténtalo de nuevo en unos segundos.
-      </p>
+      <p class="cc-prose cc-align-center">No se pudo cargar. El resto sigue activo; reintenta en unos segundos.</p>
     </section>
   `,
 })

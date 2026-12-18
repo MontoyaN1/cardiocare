@@ -1,33 +1,64 @@
 :host {
-  display: inline-block;
+  display: inline-flex;
+  max-width: 100%;
 }
 
 .badge {
   --_tone: var(--cc-color-text-muted);
-  display: inline-block;
+  --_fill: var(--cc-color-surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
   padding: var(--cc-space-1) var(--cc-space-3);
   border: var(--cc-border-width) solid var(--_tone);
   border-radius: 999rem;
-  background: var(--cc-color-surface);
+  background: var(--_fill);
   color: var(--_tone);
   font-size: var(--cc-fs-small);
-  font-weight: 600;
+  font-weight: 700;
   line-height: var(--cc-lh-title);
+  text-align: center;
   white-space: nowrap;
 }
 
 .badge[data-tone='success'] {
   --_tone: var(--cc-color-accent);
+  --_fill: var(--cc-color-accent-soft);
 }
 
 .badge[data-tone='warning'] {
   --_tone: var(--cc-color-warning);
+  --_fill: var(--cc-color-warning-soft);
 }
 
 .badge[data-tone='danger'] {
   --_tone: var(--cc-color-danger);
+  --_fill: var(--cc-color-danger-soft);
 }
 
 .badge[data-tone='info'] {
   --_tone: var(--cc-color-info);
+  --_fill: var(--cc-color-info-soft);
+}
+
+.badge[data-tone='admin'] {
+  --_tone: var(--cc-color-role-admin);
+  --_fill: var(--cc-color-role-admin-soft);
+}
+
+.badge[data-tone='jefe'] {
+  --_tone: var(--cc-color-role-jefe);
+  --_fill: var(--cc-color-role-jefe-soft);
+}
+
+.badge[data-tone='enfermero'] {
+  --_tone: var(--cc-color-role-enfermero);
+  --_fill: var(--cc-color-role-enfermero-soft);
+}
+
+.badge[data-tone='medico'] {
+  --_tone: var(--cc-color-role-medico);
+  --_fill: var(--cc-color-role-medico-soft);
 }

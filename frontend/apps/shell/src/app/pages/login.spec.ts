@@ -43,6 +43,12 @@ const okResponse = {
 };
 
 describe('Login', () => {
+  it('el formulario de acceso no incluye la marca (vive en el shell)', () => {
+    const { el } = setup();
+    expect(el.querySelector('.login__brand')).toBeNull();
+    expect(el.querySelector('.cc-auth')).not.toBeNull();
+  });
+
   it('campos vacíos: muestra errores y NO llama a la API', async () => {
     const { el, submit, http } = setup();
     await submit();

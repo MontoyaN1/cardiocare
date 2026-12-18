@@ -44,54 +44,36 @@ describe('PatientList', () => {
   it('muestra cargando y luego una fila por paciente con etiquetas para la vista de cards', async () => {
     const { el, harness, listRequest } = await setup();
     expect(el.querySelector('[role="status"]')?.textContent).toContain('Cargando');
-    listRequest().flush(fakePage([fakePatient(1), fakePatient(2)], 0, 10, 2));
+    listRequest().flush(fakePage([fakePatient(1), fakePatient(2)], 0, 30, 2));
     await settle(harness);
     expect(rows(el).length).toBe(2);
     expect(rows(el)[0].querySelector('td[data-label="Nombre"]')?.textContent).toContain('Nombre1 Apellido1');
     expect(rows(el)[0].querySelector('td[data-label="Documento"]')?.textContent).toContain('CC 9000000001');
-    expect(el.querySelector('cc-paginator')?.textContent).toContain('Mostrando 1–2 de 2');
+    expect(el.querySelector('cc-list-scroll')?.textContent).toContain('2 registros');
   });
 
-  it('pide página, tamaño y búsqueda tomados de la URL', async () => {
-    const { listRequest } = await setup('/?page=2&size=5&q=ana');
-    const req = listRequest();
-    expect(req.request.params.get('page')).toBe('2');
-    expect(req.request.params.get('size')).toBe('5');
-    expect(req.request.params.get('q')).toBe('ana');
-    req.flush(fakePage([], 2, 5, 11));
-  });
-
-  it('parámetros inválidos de la URL se reemplazan por valores seguros', async () => {
-    const { listRequest } = await setup('/?page=-3&size=abc');
+  it('pide búsqueda tomada de la URL con tamaño de scroll', async () => {
+    const { listRequest } = await setup('/?q=ana');
     const req = listRequest();
     expect(req.request.params.get('page')).toBe('0');
-    expect(req.request.params.get('size')).toBe('10');
-    expect(req.request.params.has('q')).toBe(false);
-    req.flush(fakePage([]));
+    expect(req.request.params.get('size')).toBe('30');
+    expect(req.request.params.get('q')).toBe('ana');
+    req.flush(fakePage([], 0, 30, 0));
   });
 
-  it('Siguiente cambia la página en la URL y vuelve a consultar', async () => {
-    const { el, harness, listRequest, http, router } = await setup('/?size=5');
-    listRequest().flush(fakePage([fakePatient(1)], 0, 5, 12));
+  it('buscar reinicia el tamaño y envía q', async () => {
+    const { el, harness, listRequest, http } = await setup('/');
+    listRequest().flush(fakePage([], 0, 30, 0));
     await settle(harness);
-    (el.querySelectorAll('cc-paginator nav button')[1] as HTMLButtonElement).click();
-    const req = await nextRequest(harness, http, (r) => r.params.get('page') === '1');
-    expect(router.url).toContain('page=1');
-    expect(req.request.params.get('size')).toBe('5');
-    req.flush(fakePage([fakePatient(6)], 1, 5, 12));
-  });
-
-  it('buscar reinicia a la página 0 y envía q', async () => {
-    const { el, harness, listRequest, http } = await setup('/?page=3');
-    listRequest().flush(fakePage([], 3, 10, 0));
-    await settle(harness);
+    (el.querySelector('[data-testid="patient-filter-toggle"]') as HTMLButtonElement).click();
+    harness.detectChanges();
     const input = el.querySelector('#patient-search') as HTMLInputElement;
     input.value = '  Pedro ';
     input.dispatchEvent(new Event('input'));
     (el.querySelector('form[role="search"]') as HTMLFormElement).dispatchEvent(new Event('submit', { cancelable: true }));
     const req = await nextRequest(harness, http, (r) => r.params.get('q') === 'Pedro');
     expect(req.request.params.get('page')).toBe('0');
-    req.flush(fakePage([fakePatient(3, { firstName: 'Pedro' })], 0, 10, 1));
+    req.flush(fakePage([fakePatient(3, { firstName: 'Pedro' })], 0, 30, 1));
   });
 
   it('sin resultados con búsqueda: mensaje específico', async () => {
@@ -115,17 +97,34 @@ describe('PatientList', () => {
     again.flush(fakePage([fakePatient(1)]));
   });
 
-  it('"Nuevo paciente" no aparece sin patients:write', async () => {
+  it('"Agregar paciente" no aparece sin patients:write', async () => {
     const a = await setup('/', ['patients:read']);
     a.listRequest().flush(fakePage([]));
     await settle(a.harness);
-    expect(a.el.textContent).not.toContain('Nuevo paciente');
+    expect(a.el.querySelector('[data-testid="patient-add"]')).toBeNull();
   });
 
-  it('con patients:write se ofrece "Nuevo paciente"', async () => {
+  it('con patients:write se ofrece "Agregar paciente"', async () => {
     const { el, harness, listRequest } = await setup('/', ['patients:read', 'patients:write']);
     listRequest().flush(fakePage([]));
     await settle(harness);
-    expect(el.textContent).toContain('Nuevo paciente');
+    expect(el.querySelector('[data-testid="patient-add"]')?.textContent).toContain('Agregar paciente');
+  });
+
+  it('Ver abre un modal estructurado con ficha y episodios', async () => {
+    const { el, harness, listRequest, http } = await setup();
+    listRequest().flush(fakePage([fakePatient(7)]));
+    await settle(harness);
+    (el.querySelector('button[aria-label^="Ver "]') as HTMLButtonElement).click();
+    harness.detectChanges();
+    const view = el.querySelector('[data-testid="patient-view"]');
+    expect(view).not.toBeNull();
+    expect(view?.textContent).toContain('Nombre7');
+    expect(view?.querySelector('.summary')).not.toBeNull();
+    expect(view?.textContent).toContain('Episodios');
+    expect(view?.textContent).toContain('Gestionar episodios');
+    http.expectOne((r) => r.url.includes('/api/care-episodes')).flush(fakePage([]));
+    await settle(harness);
+    expect(view?.textContent).toContain('Aún no tiene episodios');
   });
 });

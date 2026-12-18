@@ -5,13 +5,6 @@ import { provideRouter, Router } from '@angular/router';
 import { SessionStore, UserSession } from '@cardiocare/shared';
 import { App } from './app';
 
-const FULL_MANIFEST = {
-  'remote-clinical': 'http://localhost:4201/remoteEntry.json',
-  'remote-care': 'http://localhost:4202/remoteEntry.json',
-  'remote-shifts': 'http://localhost:4203/remoteEntry.json',
-  'remote-admin': 'http://localhost:4204/remoteEntry.json',
-};
-
 function user(overrides: Partial<UserSession> = {}): UserSession {
   return { id: 1, username: 'demo', fullName: 'Usuario Demo', roles: ['ENFERMERO'], permissions: [], ...overrides };
 }
@@ -24,75 +17,81 @@ function login(u: UserSession): void {
   });
 }
 
-async function render(manifest: Record<string, string> | null, withSession?: UserSession) {
+async function render(withSession?: UserSession) {
   if (withSession) login(withSession);
   const fixture = TestBed.createComponent(App);
   fixture.detectChanges();
-  const http = TestBed.inject(HttpTestingController);
   if (withSession) {
-    // El shell revalida la sesión restaurada con el backend.
-    http.expectOne('/api/auth/me').flush(withSession);
+    TestBed.inject(HttpTestingController).expectOne('/api/auth/me').flush(withSession);
   }
-  const req = http.expectOne('federation.manifest.json');
-  if (manifest) req.flush(manifest);
-  else req.flush('error', { status: 500, statusText: 'Server Error' });
   await fixture.whenStable();
   fixture.detectChanges();
-  return fixture.nativeElement as HTMLElement;
+  return { el: fixture.nativeElement as HTMLElement, fixture };
 }
-
-const links = (el: HTMLElement) => Array.from(el.querySelectorAll('.nav__link')).map((a) => a.textContent?.trim());
 
 describe('App (shell)', () => {
   beforeEach(async () => {
     sessionStorage.clear();
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([
+          { path: '', children: [] },
+          { path: 'clinical', children: [] },
+          { path: 'documentacion', children: [] },
+        ]),
+      ],
     }).compileComponents();
   });
 
-  it('sin sesión: marca y aviso visibles, sin menú ni botón Salir', async () => {
-    const el = await render(FULL_MANIFEST);
-    expect(el.querySelector('.brand')?.textContent).toContain('CardioCare');
-    expect(el.querySelector('.notice')?.textContent).toContain('datos ficticios');
+  it('sin sesión: marca en esquina, sin menú, Inicio ni Salir', async () => {
+    const { el } = await render();
+    expect(el.querySelector('.topbar')).toBeNull();
+    expect(el.querySelector('.auth-brand')?.textContent).toContain('CardioCare');
+    expect(el.querySelector('.cc-brand-mark__logo')?.getAttribute('src')).toContain('logo.png');
+    expect(el.querySelector('.notice')).toBeNull();
     expect(el.querySelector('nav')).toBeNull();
+    expect(el.querySelector('[data-testid="home-nav"]')).toBeNull();
     expect(el.querySelector('.session')).toBeNull();
+    expect(el.querySelector('.frame--login')).not.toBeNull();
   });
 
-  it('enfermería: ve solo los módulos que sus permisos habilitan', async () => {
-    const el = await render(
-      FULL_MANIFEST,
-      user({ permissions: ['patients:read', 'episodes:read', 'tasks:read', 'shifts:read'] }),
-    );
-    expect(links(el)).toEqual(['Inicio', 'Clínico', 'Cuidado', 'Turnos']);
+  it('con sesión no muestra panel lateral ni aviso de prototipo', async () => {
+    const { el } = await render(user({ permissions: ['patients:read'] }));
+    expect(el.querySelector('.topbar')).not.toBeNull();
+    expect(el.querySelector('nav')).toBeNull();
+    expect(el.querySelector('.notice')).toBeNull();
+    expect(el.textContent).not.toContain('Prototipo educativo');
+    expect(el.querySelector('[data-testid="home-nav"]')).toBeNull();
+    expect(el.querySelector('.topbar .cc-brand-mark')?.textContent).toContain('CardioCare');
   });
 
-  it('un usuario sin permiso de turnos no ve la opción Turnos', async () => {
-    const el = await render(FULL_MANIFEST, user({ permissions: ['patients:read'] }));
-    expect(links(el)).toEqual(['Inicio', 'Clínico']);
+  it('fuera de inicio muestra el botón Inicio que vuelve al hub', async () => {
+    const { el, fixture } = await render(user({ permissions: ['patients:read'] }));
+    await TestBed.inject(Router).navigateByUrl('/clinical');
+    fixture.detectChanges();
+    const home = el.querySelector('[data-testid="home-nav"]') as HTMLAnchorElement | null;
+    expect(home).not.toBeNull();
+    expect(home?.getAttribute('href')).toBe('/');
+    expect(home?.textContent).toContain('Inicio');
+    expect(el.querySelector('.topbar .cc-brand-mark')?.textContent).toContain('Clínico');
+    expect(el.querySelector('.topbar .cc-brand-mark')?.textContent).not.toContain('CardioCare');
   });
 
-  it('el módulo Administración solo aparece para ADMIN', async () => {
-    const el = await render(FULL_MANIFEST, user({ roles: ['ADMIN'], permissions: ['patients:read'] }));
-    expect(links(el)).toContain('Administración');
-  });
-
-  it('no inventa remotes que el manifest no declara', async () => {
-    const el = await render(
-      { 'remote-clinical': FULL_MANIFEST['remote-clinical'] },
-      user({ roles: ['ADMIN'], permissions: ['patients:read', 'tasks:read'] }),
-    );
-    expect(links(el)).toEqual(['Inicio', 'Clínico']);
-  });
-
-  it('si el manifest falla, solo queda Inicio', async () => {
-    const el = await render(null, user({ permissions: ['patients:read'] }));
-    expect(links(el)).toEqual(['Inicio']);
+  it('en documentación oculta la barra superior y deja Inicio', async () => {
+    const { el, fixture } = await render(user({ permissions: ['patients:read'] }));
+    await TestBed.inject(Router).navigateByUrl('/documentacion');
+    fixture.detectChanges();
+    expect(el.querySelector('.topbar')).toBeNull();
+    expect(el.querySelector('[data-testid="home-nav"]')).toBeNull();
+    expect(el.querySelector('.session')).toBeNull();
+    expect(el.querySelector('.content--docs')).not.toBeNull();
   });
 
   it('muestra el nombre del usuario y Salir cierra la sesión', async () => {
-    const el = await render(FULL_MANIFEST, user({ permissions: ['patients:read'] }));
+    const { el } = await render(user({ permissions: ['patients:read'] }));
     expect(el.querySelector('[data-testid="session-name"]')?.textContent).toContain('Usuario Demo');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     (el.querySelector('.session button') as HTMLButtonElement).click();

@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { form, FormField, maxLength, required, submit, validate } from '@angular/forms/signals';
-import { Field, formatDateTime, toDateTimeLocalValue } from '@cardiocare/shared';
+import { Field, formatDateTime, Icon, toDateTimeLocalValue } from '@cardiocare/shared';
 import { ClinicalApi } from '../data/clinical.api';
 
 export const DISCHARGE_TEXT_MAX = 2000;
@@ -23,15 +23,13 @@ function saveErrorMessage(error: unknown): string {
  */
 @Component({
   selector: 'cc-discharge-form',
-  imports: [FormField, Field],
+  imports: [FormField, Field, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './discharge-form.css',
   template: `
-    <form class="cc-card cc-stack" novalidate (submit)="onSubmit($event)" [attr.aria-label]="'Alta del episodio ' + episodeId()">
-      <h3 class="cc-title">Registrar alta · episodio #{{ episodeId() }}</h3>
-      <p class="cc-alert cc-alert--warning" role="note">
-        Esta acción cierra el episodio y no se puede deshacer. Es una función demostrativa, sin validez clínica real.
-      </p>
+    <form class="cc-stack" novalidate data-testid="discharge-form" (submit)="onSubmit($event)" [attr.aria-label]="'Alta del episodio ' + episodeId()">
+      <p class="cc-alert cc-alert--warning" role="note">Cierra el episodio (demostrativo). No se puede deshacer.</p>
+      <a class="cc-help-link" href="/documentacion#alta">Leer sobre el alta demostrativa</a>
 
       <cc-field label="Fecha y hora del egreso" inputId="dc-date" [required]="true" [error]="err('dischargeDate')">
         <input id="dc-date" class="cc-input" type="datetime-local" [formField]="f.dischargeDate" [attr.aria-invalid]="!!err('dischargeDate')" />
@@ -59,11 +57,11 @@ function saveErrorMessage(error: unknown): string {
         <p class="cc-alert cc-alert--error" role="alert" data-testid="discharge-error">{{ formError() }}</p>
       }
 
-      <div class="actions cc-cluster">
-        <button class="cc-btn cc-btn--primary cc-hit" type="submit" [disabled]="saving()">
-          {{ saving() ? 'Registrando…' : 'Registrar alta' }}
+      <div class="cc-actions">
+        <button class="cc-btn cc-btn--danger cc-hit" type="submit" [disabled]="saving()">
+          <cc-icon name="check" />
+          {{ saving() ? 'Registrando…' : 'Alta' }}
         </button>
-        <button class="cc-btn cc-hit" type="button" (click)="cancelled.emit()">Cerrar</button>
       </div>
     </form>
   `,

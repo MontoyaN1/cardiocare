@@ -11,4 +11,8 @@ public interface ShiftAssignmentRepository extends JpaRepository<ShiftAssignment
     List<ShiftAssignment> findByShiftIdIn(Collection<Long> shiftIds);
 
     boolean existsByShiftIdAndUserId(Long shiftId, Long userId);
+
+    void deleteByShiftIdAndUserId(Long shiftId, Long userId);
+
+    void deleteByShiftId(Long shiftId);
 }

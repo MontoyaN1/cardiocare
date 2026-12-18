@@ -25,29 +25,55 @@ describe('remote-admin', () => {
     });
   });
 
-  it('el rol ADMIN ve su sesión y los permisos agrupados por módulo', async () => {
+  it('el rol ADMIN no muestra el bloque de permisos efectivos', async () => {
     login(['ADMIN'], ['patients:read', 'patients:write', 'tasks:read', 'handovers:receive']);
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/admin');
     const el = harness.routeNativeElement as HTMLElement;
-    expect(el.textContent).toContain('Persona Ficticia (demo)');
-    expect(el.textContent).toContain('ADMIN');
-    const groups = Array.from(el.querySelectorAll('.groups > li')).map((li) => li.querySelector('h3')?.textContent?.trim());
-    expect(groups).toEqual(['Actividades', 'Entregas de turno', 'Pacientes']);
+    expect(el.textContent).not.toContain('Mi sesión');
+    expect(el.textContent).not.toContain('Permisos efectivos');
+    expect(el.querySelector('.groups')).toBeNull();
   });
 
-  it('con users:read carga la lista de usuarios del contrato', async () => {
+  it('con users:read carga la tabla y marca la sesión actual', async () => {
     login(['ADMIN'], ['users:read', 'users:write']);
     const harness = await RouterTestingHarness.create();
     const http = TestBed.inject(HttpTestingController);
     await harness.navigateByUrl('/admin');
-    http.expectOne('/api/users').flush([{ id: 1, username: 'admin', fullName: 'Admin', enabled: true, roles: ['ADMIN'] }]);
+    http.expectOne('/api/users').flush([
+      { id: 1, username: 'demo', fullName: 'Persona Ficticia', enabled: true, roles: ['ADMIN'] },
+      { id: 2, username: 'enfermera1', fullName: 'Enfermera Demo', enabled: true, roles: ['ENFERMERO'] },
+    ]);
     http.expectOne('/api/roles').flush([{ name: 'ENFERMERO', description: 'x' }]);
     await harness.detectChanges();
     const el = harness.routeNativeElement as HTMLElement;
     expect(el.querySelector('[data-testid="admin-users"]')).toBeTruthy();
-    expect(el.querySelector('[data-testid="admin-user-list"]')?.textContent).toContain('admin');
+    expect(el.querySelector('[data-testid="admin-user-list"]')?.textContent).toContain('enfermera1');
+    expect(el.querySelector('[data-testid="admin-user-list"]')?.textContent).toContain('Sesión actual');
+    expect(el.querySelector('[data-testid="admin-user-form"]')).toBeNull();
     expect(el.querySelector('[data-testid="admin-scope"]')).toBeNull();
+    const chips = Array.from(el.querySelectorAll('cc-badge.chip .badge'));
+    expect(chips.map((chip) => chip.getAttribute('data-tone'))).toEqual(['admin', 'success', 'enfermero', 'success']);
+  });
+
+  it('Agregar usuario abre el modal de alta', async () => {
+    login(['ADMIN'], ['users:read', 'users:write']);
+    const harness = await RouterTestingHarness.create();
+    const http = TestBed.inject(HttpTestingController);
+    await harness.navigateByUrl('/admin');
+    http.expectOne('/api/users').flush([{ id: 1, username: 'demo', fullName: 'Persona Ficticia', enabled: true, roles: ['ADMIN'] }]);
+    http.expectOne('/api/roles').flush([
+      { name: 'ADMIN', description: 'x' },
+      { name: 'ENFERMERO', description: 'y' },
+    ]);
+    await harness.detectChanges();
+    const el = harness.routeNativeElement as HTMLElement;
+    (el.querySelector('[data-testid="admin-user-add"]') as HTMLButtonElement).click();
+    await harness.detectChanges();
+    const form = el.querySelector('[data-testid="admin-user-form"]');
+    expect(form?.textContent).toContain('Agregar usuario');
+    expect((form?.querySelector('select[name="role"]') as HTMLSelectElement | null)?.value).toBe('ENFERMERO');
+    expect(form?.querySelector('[data-testid="admin-role-help"]')?.getAttribute('href')).toBe('/documentacion#roles');
   });
 
   it('sin users:read aclara que falta el permiso', async () => {

@@ -2,8 +2,30 @@
   display: block;
 }
 
-.head {
+.cc-toolbar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
   justify-content: space-between;
+  gap: var(--cc-space-fluid-s);
+}
+
+.cc-toolbar > .cc-title {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+}
+
+.cc-toolbar > .cc-btn {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+
+.filter-active {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  background: var(--cc-color-accent);
 }
 
 .filter {
@@ -19,6 +41,24 @@
   display: grid;
   gap: var(--cc-space-fluid-m);
   margin: 0;
-  padding: 0;
+  padding: var(--cc-space-3);
   list-style: none;
+}
+
+.cc-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: var(--cc-space-fluid-m);
+  background: color-mix(in srgb, var(--cc-color-text) 48%, transparent);
+  backdrop-filter: blur(2px);
+}
+
+.cc-modal {
+  width: min(100%, 42rem);
+  max-height: min(90dvh, 44rem);
+  overflow: auto;
+  box-shadow: 0 1.25rem 2.5rem color-mix(in srgb, var(--cc-color-text) 22%, transparent);
 }

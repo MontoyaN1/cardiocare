@@ -25,7 +25,7 @@ describe('remote-clinical (rutas)', () => {
     login(['patients:read']);
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/clinical');
-    expect((harness.routeNativeElement as HTMLElement).querySelector('h1')?.textContent).toContain('Pacientes');
+    expect((harness.routeNativeElement as HTMLElement).querySelector('[data-testid="patient-board"]')?.textContent).toContain('Pacientes');
   });
 
   it('sin patients:read la raíz redirige al inicio del shell y avisa', async () => {

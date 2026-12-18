@@ -1,8 +1,8 @@
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Badge, formatDateTime, Paciente, PaginaEpisodios, SessionStore, State } from '@cardiocare/shared';
+import { Badge, formatDateTime, Icon, Paciente, PaginaEpisodios, SessionStore, State } from '@cardiocare/shared';
 import { map } from 'rxjs';
 import { AiDraft } from '../components/ai-draft';
 import { NotesSection } from '../components/notes-section';
@@ -10,43 +10,89 @@ import { TaskPanel } from '../components/task-panel';
 import { VitalsSection } from '../components/vitals-section';
 import { EPISODES_URL, PATIENTS_URL } from '../data/care.api';
 
-/** Seguimiento de un episodio: signos vitales, notas y actividades según los permisos de la sesión. */
+type CareTab = 'vitals' | 'notes' | 'tasks' | 'ai';
+
+/** Seguimiento de un episodio: una sección a la vez (pestañas), cabecera clara. */
 @Component({
   selector: 'cc-episode-care',
-  imports: [RouterLink, Badge, State, AiDraft, VitalsSection, NotesSection, TaskPanel],
+  imports: [RouterLink, Badge, State, AiDraft, VitalsSection, NotesSection, TaskPanel, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './episode-care.css',
   template: `
     <section class="cc-stack">
-      <a class="back cc-hit" routerLink="..">← Volver al seguimiento</a>
+      <a class="cc-back cc-btn cc-btn--ghost cc-hit" routerLink=".." data-testid="episode-back">
+        <cc-icon name="back" />
+        Volver
+      </a>
 
       @if (!validId()) {
         <cc-state kind="empty" message="El episodio no es válido." />
       } @else {
-        <header class="cc-stack">
-          <h1 class="cc-title">{{ title() }}</h1>
-          @if (episode(); as e) {
-            <p class="cc-cluster">
+        <header class="cc-card dossier" data-testid="episode-dossier">
+          <div class="cc-toolbar">
+            <div class="dossier__lead">
+              <h1 class="cc-title">{{ title() }}</h1>
+              @if (!title().startsWith('Episodio')) {
+                <p class="cc-muted">Episodio #{{ id() }}</p>
+              }
+            </div>
+            <div class="dossier__meta cc-cluster">
               <cc-badge [tone]="closed() ? 'neutral' : 'success'">{{ closed() ? 'Cerrado' : 'Activo' }}</cc-badge>
-              <span class="cc-muted">Ingreso: {{ dateTime(e.admissionDate) }}</span>
-            </p>
-          }
+              <a class="cc-help-link" href="/documentacion#cuidado">¿Cómo funciona Cuidado?</a>
+            </div>
+          </div>
+          <dl class="summary">
+            <div class="summary__item">
+              <dt>Ingreso</dt>
+              <dd>{{ episode() ? dateTime(episode()!.admissionDate) : 'Sin información disponible' }}</dd>
+            </div>
+            <div class="summary__item">
+              <dt>Registro</dt>
+              <dd>{{ closed() ? 'Solo consulta' : 'Se puede registrar' }}</dd>
+            </div>
+          </dl>
         </header>
 
-        @if (canVitals()) {
-          <cc-vitals-section [episodeId]="id()" [closed]="closed()" />
-        }
-        @if (canNotes()) {
-          <cc-notes-section [episodeId]="id()" [closed]="closed()" />
-        }
-        @if (canTasks()) {
-          <cc-task-panel [episodeId]="id()" [closed]="closed()" />
-        }
-        @if (canAi()) {
-          <cc-ai-draft [episodeId]="id()" />
-        }
-        @if (!canVitals() && !canNotes() && !canTasks() && !canAi()) {
-          <p class="cc-alert cc-alert--warning" role="status">Tu rol no tiene acceso a ninguna sección del seguimiento.</p>
+        @if (tabs().length === 0) {
+          <p class="cc-alert cc-alert--warning" role="status">Sin acceso a secciones de seguimiento.</p>
+        } @else {
+          <div class="cc-card cc-stack panel">
+            <nav class="tabs" aria-label="Secciones del episodio" data-testid="episode-tabs">
+              @for (t of tabs(); track t.id) {
+                <button
+                  type="button"
+                  class="tab cc-hit"
+                  [class.is-active]="tab() === t.id"
+                  [attr.aria-current]="tab() === t.id ? 'page' : null"
+                  (click)="tab.set(t.id)"
+                >
+                  <cc-icon [name]="t.icon" />
+                  {{ t.label }}
+                </button>
+              }
+            </nav>
+
+            <div
+              class="panel__body cc-stack"
+              [attr.data-testid]="'episode-panel-' + tab()"
+              [attr.aria-label]="activeTab()?.label"
+            >
+              @switch (tab()) {
+                @case ('vitals') {
+                  <cc-vitals-section [episodeId]="id()" [closed]="closed()" [showTitle]="false" />
+                }
+                @case ('notes') {
+                  <cc-notes-section [episodeId]="id()" [closed]="closed()" [showTitle]="false" />
+                }
+                @case ('tasks') {
+                  <cc-task-panel [episodeId]="id()" [closed]="closed()" [showTitle]="false" />
+                }
+                @case ('ai') {
+                  <cc-ai-draft [episodeId]="id()" [showTitle]="false" />
+                }
+              }
+            </div>
+          </div>
         }
       }
     </section>
@@ -69,9 +115,24 @@ export class EpisodeCare {
   private readonly canEpisodes = computed(() => this.session.can({ permissions: ['episodes:read'] }));
   private readonly canPatients = computed(() => this.session.can({ permissions: ['patients:read'] }));
 
-  // Complementos opcionales: sin permiso (o si fallan) el episodio se identifica solo por su número.
-  private readonly episodes = httpResource<PaginaEpisodios>(() => (this.canEpisodes() && this.validId() ? { url: EPISODES_URL, params: { size: 100 } } : undefined));
-  protected readonly episode = computed(() => (this.episodes.hasValue() ? this.episodes.value().content.find((e) => e.id === this.id()) : undefined));
+  protected readonly tabs = computed(() => {
+    const items: { id: CareTab; label: string; icon: 'heart' | 'clipboard' | 'clinical' | 'sparkles' }[] = [];
+    if (this.canVitals()) items.push({ id: 'vitals', label: 'Vitales', icon: 'heart' });
+    if (this.canNotes()) items.push({ id: 'notes', label: 'Notas', icon: 'clinical' });
+    if (this.canTasks()) items.push({ id: 'tasks', label: 'Actividades', icon: 'clipboard' });
+    if (this.canAi()) items.push({ id: 'ai', label: 'Resumen IA', icon: 'sparkles' });
+    return items;
+  });
+
+  protected readonly tab = signal<CareTab>('vitals');
+  protected readonly activeTab = computed(() => this.tabs().find((t) => t.id === this.tab()));
+
+  private readonly episodes = httpResource<PaginaEpisodios>(() =>
+    this.canEpisodes() && this.validId() ? { url: EPISODES_URL, params: { size: 100 } } : undefined,
+  );
+  protected readonly episode = computed(() =>
+    this.episodes.hasValue() ? this.episodes.value().content.find((e) => e.id === this.id()) : undefined,
+  );
   protected readonly closed = computed(() => this.episode()?.status === 'CLOSED');
 
   private readonly patient = httpResource<Paciente>(() => {
@@ -82,4 +143,12 @@ export class EpisodeCare {
   protected readonly title = computed(() =>
     this.patient.hasValue() ? `${this.patient.value().firstName} ${this.patient.value().lastName}` : `Episodio #${this.id()}`,
   );
+
+  constructor() {
+    effect(() => {
+      const available = this.tabs();
+      if (available.length === 0) return;
+      if (!available.some((t) => t.id === this.tab())) this.tab.set(available[0].id);
+    });
+  }
 }

@@ -1,6 +1,7 @@
 import { Route, Routes } from '@angular/router';
 import { loadRemoteModule } from '@angular-architects/native-federation';
 import { authGuard, guestGuard, permissionMatch } from '@cardiocare/shared';
+import { Docs } from './pages/docs';
 import { Home } from './pages/home';
 import { Login } from './pages/login';
 import { REMOTE_UNAVAILABLE_ROUTES } from './pages/remote-unavailable';
@@ -25,6 +26,7 @@ export function remoteRoute(def: RemoteDefinition): Route {
 export const routes: Routes = [
   { path: 'login', canActivate: [guestGuard], component: Login },
   { path: '', pathMatch: 'full', canActivate: [authGuard], component: Home },
+  { path: 'documentacion', canActivate: [authGuard], component: Docs },
   ...REMOTE_DEFINITIONS.map(remoteRoute),
   { path: '**', redirectTo: '' },
 ];

@@ -31,7 +31,7 @@ const PAD = 12;
         <figcaption class="cc-muted">Mín {{ g.min }} · Máx {{ g.max }} {{ unit() }}</figcaption>
       </figure>
     } @else {
-      <p class="cc-muted" data-testid="chart-empty">Se necesitan al menos 2 registros para ver la tendencia.</p>
+      <p class="cc-muted cc-align-center" data-testid="chart-empty">Mín. 2 registros para la tendencia.</p>
     }
   `,
 })

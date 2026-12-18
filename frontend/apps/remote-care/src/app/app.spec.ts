@@ -62,8 +62,8 @@ describe('CareHome', () => {
     await harness.navigateByUrl('/care', CareHome);
     harness.detectChanges();
     const el = harness.routeNativeElement as HTMLElement;
-    expect(el.querySelector('[data-testid="no-episodes"]')?.textContent).toContain('no puede listar episodios');
-    expect(el.textContent).toContain('Actividades de todos los episodios');
+    expect(el.querySelector('[data-testid="no-episodes"]')?.textContent).toContain('Sin permiso para listar episodios');
+    expect(el.textContent).toContain('Actividades');
   });
 
   it('lista episodios con nombre de paciente si hay patients:read y "Paciente #id" si no', async () => {
@@ -104,31 +104,35 @@ describe('EpisodeCare', () => {
     return { harness, http, el };
   }
 
-  it('muestra solo las secciones permitidas', async () => {
+  it('muestra pestañas solo de las secciones permitidas', async () => {
     const { harness, http, el } = await open(['vitals:read', 'notes:read']);
     (await nextMatch(harness.fixture, http, isGet('/api/vital-sign-records'))).flush(page([fakeVital(1), fakeVital(2)]));
-    (await nextMatch(harness.fixture, http, isGet('/api/clinical-notes'))).flush(page([fakeNote(1)]));
     await settle(harness.fixture);
+    const tabs = el.querySelector('[data-testid="episode-tabs"]')?.textContent ?? '';
+    expect(tabs).toContain('Vitales');
+    expect(tabs).toContain('Notas');
+    expect(tabs).not.toContain('Actividades');
     expect(el.querySelector('cc-vitals-section')).not.toBeNull();
-    expect(el.querySelector('cc-notes-section')).not.toBeNull();
     expect(el.querySelector('cc-task-panel')).toBeNull();
     expect(el.querySelector('h1')?.textContent).toContain('Episodio #4');
   });
 
-  it('un episodio cerrado desactiva los formularios de escritura en todas las secciones', async () => {
-    const { harness, http, el } = await open(['episodes:read', 'vitals:read', 'vitals:write', 'notes:read', 'notes:write', 'tasks:read', 'tasks:write'], true);
+  it('un episodio cerrado desactiva los formularios de escritura', async () => {
+    const { harness, http, el } = await open(
+      ['episodes:read', 'vitals:read', 'vitals:write', 'notes:read', 'notes:write', 'tasks:read', 'tasks:write'],
+      true,
+    );
     (await nextMatch(harness.fixture, http, isGet('/api/vital-sign-records'))).flush(page([]));
-    (await nextMatch(harness.fixture, http, isGet('/api/clinical-notes'))).flush(page([]));
-    (await nextMatch(harness.fixture, http, isGet('/api/tasks'))).flush(page([fakeTask(1)], 10));
     await settle(harness.fixture);
     expect(el.querySelector('form')).toBeNull();
     expect(el.textContent).toContain('Cerrado');
   });
 
-  it('sin ai:read no hay resumen de IA', async () => {
+  it('sin ai:read no hay pestaña de resumen de IA', async () => {
     const { harness, http, el } = await open(['notes:read']);
     (await nextMatch(harness.fixture, http, isGet('/api/clinical-notes'))).flush(page([fakeNote(1)]));
     await settle(harness.fixture);
+    expect(el.querySelector('[data-testid="episode-tabs"]')?.textContent).not.toContain('Resumen IA');
     expect(el.querySelector('cc-ai-draft')).toBeNull();
   });
 
@@ -136,13 +140,22 @@ describe('EpisodeCare', () => {
     const { harness, http, el } = await open(['notes:read', 'ai:read']);
     (await nextMatch(harness.fixture, http, isGet('/api/clinical-notes'))).flush(page([fakeNote(1)]));
     await settle(harness.fixture);
-    (Array.from(el.querySelectorAll('cc-ai-draft button')).find((b) => b.textContent?.includes('Generar borrador')) as HTMLButtonElement).click();
+    (Array.from(el.querySelectorAll('[data-testid="episode-tabs"] button')).find((b) =>
+      b.textContent?.includes('Resumen IA'),
+    ) as HTMLButtonElement).click();
+    harness.fixture.detectChanges();
+    (Array.from(el.querySelectorAll('cc-ai-draft button')).find((b) => b.textContent?.includes('Generar')) as HTMLButtonElement).click();
     (await nextMatch(harness.fixture, http, (r) => r.method === 'POST' && r.url === '/api/ai/episodes/4/summary')).flush({
       status: 'UNAVAILABLE',
       episodeId: 4,
     });
     await settle(harness.fixture);
     expect(el.querySelector('[data-testid="ai-unavailable"]')).not.toBeNull();
+    (Array.from(el.querySelectorAll('[data-testid="episode-tabs"] button')).find((b) =>
+      b.textContent?.includes('Notas'),
+    ) as HTMLButtonElement).click();
+    (await nextMatch(harness.fixture, http, isGet('/api/clinical-notes'))).flush(page([fakeNote(1)]));
+    await settle(harness.fixture);
     expect(el.querySelector('cc-notes-section')?.textContent).toContain('Nota ficticia 1');
   });
 

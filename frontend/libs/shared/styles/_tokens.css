@@ -4,21 +4,49 @@
  * (tabla↔cards, 1↔N columnas) se hacen con @container en cada componente.
  * Umbrales de contenedor de referencia (los @container no admiten var()):
  *   xs 20rem · sm 24rem · md 36rem · lg 48rem · xl 64rem
+ *
+ * Identidad: calma clínica (teal) + tipografía humana; decoración vía tokens de atmósfera.
  */
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap');
+
 :root {
-  /* Color */
-  --cc-color-bg: #f5f7fa;
+  /* Color — clínico frío */
+  --cc-color-bg: #eef3f7;
+  --cc-color-bg-accent: #e3edf3;
   --cc-color-surface: #ffffff;
-  --cc-color-surface-alt: #eef2f6;
-  --cc-color-text: #14202b;
-  --cc-color-text-muted: #4b5b6b;
-  --cc-color-border: #cfd8e2;
-  --cc-color-accent: #0b6e4f;
+  --cc-color-surface-alt: #f4f8fb;
+  --cc-color-surface-elevated: #ffffff;
+  --cc-color-text: #0f1c27;
+  --cc-color-text-muted: #5a6b7b;
+  --cc-color-border: #d0dbe6;
+  --cc-color-border-strong: #a8b8c8;
+  --cc-color-accent: #0a6b56;
+  --cc-color-accent-hover: #085544;
+  --cc-color-accent-soft: #d8efe7;
   --cc-color-accent-contrast: #ffffff;
-  --cc-color-info: #0a5a8f;
+  --cc-color-info: #0b5f8a;
+  --cc-color-info-soft: #d9eef8;
   --cc-color-warning: #8a5a00;
+  --cc-color-warning-soft: #fff0d6;
   --cc-color-danger: #b00020;
+  --cc-color-danger-soft: #fde8ec;
+  --cc-color-danger-hover: #8f001a;
+  --cc-color-role-admin: #5b21b6;
+  --cc-color-role-admin-soft: #efe7ff;
+  --cc-color-role-jefe: #9a3412;
+  --cc-color-role-jefe-soft: #ffedd5;
+  --cc-color-role-enfermero: #0b5f8a;
+  --cc-color-role-enfermero-soft: #d9eef8;
+  --cc-color-role-medico: #0f5c4c;
+  --cc-color-role-medico-soft: #d4efe8;
   --cc-color-focus: #1a73e8;
+  --cc-color-nav: #0d2a36;
+  --cc-color-nav-text: #e8f1f6;
+  --cc-color-nav-muted: #9bb0be;
+  --cc-color-nav-active: #12a07a;
+  --cc-color-hero-from: #0a3d4a;
+  --cc-color-hero-to: #0a6b56;
+  --cc-color-hero-spot: rgb(255 255 255 / 14%);
 
   /* Espacio: escala fija + fluido */
   --cc-space-1: 0.25rem;
@@ -34,30 +62,37 @@
   --cc-space-fluid-l: clamp(1.5rem, 1.2rem + 1.2vw, 2.5rem);
 
   /* Tipografía fluida */
-  --cc-font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --cc-font-sans: 'Source Sans 3', 'Segoe UI', sans-serif;
+  --cc-font-display: Manrope, 'Source Sans 3', sans-serif;
   --cc-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --cc-fs-small: clamp(0.8125rem, 0.78rem + 0.15vw, 0.875rem);
   --cc-fs-body: clamp(0.9375rem, 0.9rem + 0.25vw, 1.0625rem);
   --cc-fs-title: clamp(1.25rem, 1.1rem + 0.8vw, 1.75rem);
-  --cc-fs-display: clamp(1.5rem, 1.2rem + 1.5vw, 2.25rem);
+  --cc-fs-display: clamp(1.65rem, 1.25rem + 1.6vw, 2.4rem);
   --cc-lh-body: 1.5;
   --cc-lh-title: 1.25;
 
   /* Layout */
   --cc-content-max: 72rem;
   --cc-card-min: 16rem;
-  --cc-shell-nav-width: clamp(12rem, 10rem + 8vw, 16rem);
+  --cc-shell-nav-width: clamp(12.5rem, 11rem + 6vw, 17rem);
+  --cc-auth-panel-max: 26rem;
 
   /* Forma y media */
-  --cc-radius: 0.5rem;
-  --cc-media-radius: 0.5rem;
+  --cc-radius: 0.65rem;
+  --cc-radius-lg: 1rem;
+  --cc-media-radius: 0.75rem;
   --cc-aspect-photo: 16 / 9;
   --cc-border-width: 1px;
-  --cc-shadow: 0 1px 2px rgb(20 32 43 / 12%);
+  --cc-shadow: 0 1px 2px rgb(15 28 39 / 6%), 0 1px 3px rgb(15 28 39 / 8%);
+  --cc-shadow-md: 0 4px 14px rgb(15 28 39 / 10%);
+  --cc-shadow-lg: 0 12px 32px rgb(15 28 39 / 14%);
+  --cc-icon-size: 1.125em;
 
   /* Interacción */
   --cc-touch-min: 44px;
-  --cc-transition: 150ms ease-out;
+  --cc-transition: 160ms ease-out;
+  --cc-transition-slow: 280ms ease-out;
 }
 
 /* Puntero fino (mouse): objetivos algo más compactos, sigue siendo operable */
@@ -71,5 +106,6 @@
 @media (prefers-reduced-motion: reduce) {
   :root {
     --cc-transition: 0ms;
+    --cc-transition-slow: 0ms;
   }
 }

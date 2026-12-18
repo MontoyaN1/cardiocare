@@ -1,16 +1,126 @@
 :host {
   display: block;
+  container-type: inline-size;
 }
 
-.head {
+/* En federation el CSS global del shell a veces no llega: layout local obligatorio. */
+.cc-toolbar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
   justify-content: space-between;
+  gap: var(--cc-space-fluid-s);
+}
+
+.cc-toolbar > .cc-title {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+}
+
+.cc-toolbar > .cc-btn {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+
+.cc-table th,
+.cc-table td {
+  text-align: center;
+}
+
+.cc-table td .cc-cluster,
+.cc-table td .cc-btn {
+  display: inline-flex;
+  justify-content: center;
+}
+
+.filter-active {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  background: var(--cc-color-accent);
 }
 
 .search {
-  align-items: stretch;
+  align-items: end;
 }
 
 .search .cc-input {
   flex: 1 1 14rem;
   width: auto;
+}
+
+.view-block {
+  padding-block-start: var(--cc-space-2);
+  border-block-start: var(--cc-border-width) solid var(--cc-color-border);
+}
+
+.episode-chips {
+  display: grid;
+  gap: var(--cc-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.episode-chips li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cc-space-2);
+  padding: var(--cc-space-2) var(--cc-space-3);
+  border-radius: var(--cc-radius);
+  background: var(--cc-color-surface-alt);
+}
+
+/* Respaldo si el CSS global del shell aún no trae chrome modal (p. ej. caché). */
+.cc-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: var(--cc-space-fluid-m);
+  background: color-mix(in srgb, var(--cc-color-text) 48%, transparent);
+  backdrop-filter: blur(2px);
+}
+
+.cc-modal {
+  width: min(100%, 42rem);
+  max-height: min(90dvh, 44rem);
+  overflow: auto;
+  box-shadow: 0 1.25rem 2.5rem color-mix(in srgb, var(--cc-color-text) 22%, transparent);
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+  gap: var(--cc-space-fluid-s);
+  margin: 0;
+}
+
+.summary__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-1);
+  min-width: 0;
+  padding: var(--cc-space-3);
+  border-radius: var(--cc-radius);
+  background: var(--cc-color-surface-alt);
+}
+
+.summary__item dt {
+  margin: 0;
+  color: var(--cc-color-text-muted);
+  font-size: var(--cc-fs-small);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.summary__item dd {
+  margin: 0;
+  font-weight: 700;
+  line-height: var(--cc-lh-title);
+  text-wrap: pretty;
 }

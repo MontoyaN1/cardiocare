@@ -6,9 +6,10 @@ import { Observable } from 'rxjs';
 export const PATIENTS_URL = `${API_BASE_URL}/patients`;
 export const EPISODES_URL = `${API_BASE_URL}/care-episodes`;
 
-/** Tamaños de página ofrecidos al usuario (el contrato admite 1–100). */
-export const PAGE_SIZES = [5, 10, 20, 50] as const;
-export const DEFAULT_PAGE_SIZE = 10;
+/** Tamaño inicial del listado con scroll (el contrato admite 1–100). */
+export const DEFAULT_PAGE_SIZE = 30;
+export const PAGE_SIZE_STEP = 30;
+export const PAGE_SIZE_MAX = 100;
 
 /** El contrato deja `sex` como texto libre; se muestra legible sin descartar otros valores. */
 export function sexLabel(value: string | null | undefined): string {
@@ -38,5 +39,10 @@ export class ClinicalApi {
   /** Alta hospitalaria: decisión médica definitiva (cierra el episodio). Requiere `episodes:discharge`. */
   discharge(episodeId: number, body: AltaNueva): Observable<Alta> {
     return this.http.post<Alta>(`${EPISODES_URL}/${episodeId}/discharge`, body);
+  }
+
+  /** Elimina un episodio ACTIVE creado por error. Requiere `episodes:write`. */
+  deleteEpisode(id: number): Observable<void> {
+    return this.http.delete<void>(`${EPISODES_URL}/${id}`);
   }
 }

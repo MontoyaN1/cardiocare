@@ -19,7 +19,9 @@ export const VITALS_URL = `${API_BASE_URL}/vital-sign-records`;
 export const NOTES_URL = `${API_BASE_URL}/clinical-notes`;
 export const TASKS_URL = `${API_BASE_URL}/tasks`;
 
-export const TASK_PAGE_SIZE = 10;
+export const TASK_PAGE_SIZE = 30;
+export const TASK_PAGE_STEP = 30;
+export const TASK_PAGE_MAX = 100;
 
 /** Flujo permitido por el contrato: PENDING → IN_PROGRESS → COMPLETED (sin retrocesos ni saltos). */
 export const NEXT_STATUS: Record<EstadoTarea, { next: EstadoTarea; action: string } | null> = {

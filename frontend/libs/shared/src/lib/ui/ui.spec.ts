@@ -51,6 +51,9 @@ describe('cc-badge', () => {
     host.tone.set('danger');
     fixture.detectChanges();
     expect(el.querySelector('.badge')?.getAttribute('data-tone')).toBe('danger');
+    host.tone.set('admin');
+    fixture.detectChanges();
+    expect(el.querySelector('.badge')?.getAttribute('data-tone')).toBe('admin');
   });
 });
 

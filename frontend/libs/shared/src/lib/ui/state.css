@@ -1,5 +1,6 @@
 :host {
   display: block;
+  text-align: center;
 }
 
 .state {
@@ -8,6 +9,6 @@
 }
 
 .cc-alert.state {
-  justify-content: space-between;
+  justify-content: center;
   padding: var(--cc-space-3) var(--cc-space-fluid-m);
 }

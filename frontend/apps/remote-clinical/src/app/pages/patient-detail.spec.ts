@@ -62,13 +62,13 @@ describe('PatientDetail', () => {
     expect(el.textContent).toContain('El paciente no existe');
   });
 
-  it('sin episodes:write no hay "Nuevo episodio"', async () => {
+  it('sin episodes:write no hay botón Episodio', async () => {
     const { harness, el, patientReq, episodesReq } = await setup();
     (await patientReq()).flush(fakePatient(5));
     (await episodesReq()).flush(page([]));
     await settle(harness);
     expect(el.textContent).toContain('aún no tiene episodios');
-    expect(el.textContent).not.toContain('Nuevo episodio');
+    expect(el.querySelector('button.cc-btn--primary')).toBeNull();
   });
 
   it('con episodes:write crea un episodio con fecha ISO, recarga la lista y cierra el formulario', async () => {
@@ -76,7 +76,9 @@ describe('PatientDetail', () => {
     (await patientReq()).flush(fakePatient(5));
     (await episodesReq()).flush(page([]));
     await settle(harness);
-    const open = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Nuevo episodio')) as HTMLButtonElement;
+    const open = Array.from(el.querySelectorAll('button')).find((b) =>
+      b.textContent?.replace(/\s+/g, ' ').includes('Agregar episodio'),
+    ) as HTMLButtonElement;
     open.click();
     await until(harness, () => el.querySelector('cc-episode-form') !== null);
     submitForm(el, 'cc-episode-form form');
@@ -101,7 +103,10 @@ describe('PatientDetail', () => {
       (await ctx.patientReq()).flush(fakePatient(5));
       (await ctx.episodesReq()).flush(page([fakeEpisode(1, { status: 'ACTIVE', dischargeDate: null }), fakeEpisode(2)]));
       await settle(ctx.harness);
-      const button = () => Array.from(ctx.el.querySelectorAll('tbody button')).find((b) => b.textContent?.includes('Registrar alta')) as HTMLButtonElement | undefined;
+      const button = () =>
+        Array.from(ctx.el.querySelectorAll('tbody button')).find((b) => b.textContent?.replace(/\s+/g, ' ').includes('Alta')) as
+          | HTMLButtonElement
+          | undefined;
       const openForm = async () => {
         button()?.click();
         await until(ctx.harness, () => ctx.el.querySelector('cc-discharge-form') !== null);
@@ -113,7 +118,8 @@ describe('PatientDetail', () => {
     it('sin episodes:discharge no hay acción de alta', async () => {
       const { el, button } = await open(['patients:read', 'episodes:read', 'episodes:write']);
       expect(button()).toBeUndefined();
-      expect(el.textContent).not.toContain('Acciones');
+      expect(el.textContent).toContain('Acciones');
+      expect(el.querySelector('[data-testid="episode-delete"]')).not.toBeNull();
     });
 
     it('solo los episodios activos ofrecen el alta', async () => {
@@ -173,12 +179,67 @@ describe('PatientDetail', () => {
     });
   });
 
+  describe('eliminar episodio activo', () => {
+    const deleteEpisode = (r: { method: string; url: string }) =>
+      r.method === 'DELETE' && r.url === '/api/care-episodes/1';
+    const PERMS = ['patients:read', 'episodes:read', 'episodes:write'];
+
+    async function openDelete() {
+      const ctx = await setup(PERMS);
+      (await ctx.patientReq()).flush(fakePatient(5));
+      (await ctx.episodesReq()).flush(page([fakeEpisode(1, { status: 'ACTIVE', dischargeDate: null }), fakeEpisode(2)]));
+      await settle(ctx.harness);
+      const deleteBtn = () => ctx.el.querySelector('[data-testid="episode-delete"]') as HTMLButtonElement | null;
+      return { ...ctx, deleteBtn };
+    }
+
+    it('sin episodes:write no ofrece eliminar', async () => {
+      const { harness, el, patientReq, episodesReq } = await setup(['patients:read', 'episodes:read', 'episodes:discharge']);
+      (await patientReq()).flush(fakePatient(5));
+      (await episodesReq()).flush(page([fakeEpisode(1, { status: 'ACTIVE', dischargeDate: null })]));
+      await settle(harness);
+      expect(el.querySelector('[data-testid="episode-delete"]')).toBeNull();
+      expect(el.textContent).toContain('Acciones');
+    });
+
+    it('confirma y elimina el activo, recarga la lista', async () => {
+      const { harness, el, http, episodesReq, deleteBtn } = await openDelete();
+      expect(deleteBtn()).not.toBeNull();
+      deleteBtn()!.click();
+      await until(harness, () => el.querySelector('[data-testid="episode-delete-confirm"]') !== null);
+      (el.querySelector('[data-testid="episode-delete-confirm-btn"]') as HTMLButtonElement).click();
+      const req = await nextMatch(harness, http, deleteEpisode);
+      expect(req.request.method).toBe('DELETE');
+      req.flush(null, { status: 204, statusText: 'No Content' });
+      (await episodesReq()).flush(page([fakeEpisode(2)]));
+      await settle(harness);
+      expect(el.querySelector('[data-testid="episode-delete-confirm"]')).toBeNull();
+      expect(el.querySelectorAll('tbody tr').length).toBe(1);
+    });
+
+    it('409 muestra mensaje fijo y conserva el diálogo', async () => {
+      const { harness, el, http, episodesReq, deleteBtn } = await openDelete();
+      deleteBtn()!.click();
+      await until(harness, () => el.querySelector('[data-testid="episode-delete-confirm"]') !== null);
+      (el.querySelector('[data-testid="episode-delete-confirm-btn"]') as HTMLButtonElement).click();
+      (await nextMatch(harness, http, deleteEpisode)).flush({ detail: 'interno' }, { status: 409, statusText: 'Conflict' });
+      (await episodesReq()).flush(page([fakeEpisode(1), fakeEpisode(2)]));
+      await settle(harness);
+      await until(harness, () => el.querySelector('[data-testid="episode-delete-error"]') !== null);
+      expect(el.querySelector('[data-testid="episode-delete-error"]')?.textContent).toContain('ya está cerrado');
+      expect(el.textContent).not.toContain('interno');
+      expect(el.querySelector('[data-testid="episode-delete-confirm"]')).not.toBeNull();
+    });
+  });
+
   it('409 al crear episodio muestra un mensaje fijo y deja el formulario abierto', async () => {
     const { harness, el, http, patientReq, episodesReq } = await setup(['patients:read', 'episodes:write']);
     (await patientReq()).flush(fakePatient(5));
     (await episodesReq()).flush(page([]));
     await settle(harness);
-    (Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Nuevo episodio')) as HTMLButtonElement).click();
+    (Array.from(el.querySelectorAll('button')).find((b) =>
+      b.textContent?.replace(/\s+/g, ' ').includes('Agregar episodio'),
+    ) as HTMLButtonElement).click();
     await until(harness, () => el.querySelector('cc-episode-form') !== null);
     submitForm(el, 'cc-episode-form form');
     (await nextMatch(harness, http, postEpisode)).flush({ detail: 'interno' }, { status: 409, statusText: 'Conflict' });

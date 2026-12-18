@@ -8,7 +8,9 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -62,6 +64,40 @@ class AdminUsersTest {
                                  "fullName":"Otro","roles":["ENFERMERO"]}
                                 """))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void actualizarYDesactivarUsuario_adminOk_enfermera403() throws Exception {
+        String admin = bearer("admin", "admin123");
+        String created = mvc.perform(post("/users").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"demo_edit","password":"demo1234",
+                                 "fullName":"Usuario Editable","roles":["ENFERMERO"]}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String id = created.replaceAll(".*\"id\":(\\d+).*", "$1");
+
+        mvc.perform(patch("/users/" + id).header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fullName":"Usuario Editado","roles":["MEDICO"],"enabled":true}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fullName").value("Usuario Editado"))
+                .andExpect(jsonPath("$.roles[0]").value("MEDICO"));
+
+        mvc.perform(delete("/users/" + id).header("Authorization", admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(false));
+
+        mvc.perform(patch("/users/" + id).header("Authorization", bearer("enfermera1", "enfermera123"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fullName":"No","roles":["ENFERMERO"]}
+                                """))
+                .andExpect(status().isForbidden());
     }
 
     @Test

@@ -25,6 +25,7 @@ describe('rutas del shell', () => {
       expect(route.canActivate, `${def.path} no debe depender de canActivate`).toBeUndefined();
     }
     expect(routes.find((r) => r.path === '')?.canActivate?.length).toBe(1);
+    expect(routes.find((r) => r.path === 'documentacion')?.canActivate?.length).toBe(1);
     expect(routes.find((r) => r.path === 'login')?.canActivate?.length).toBe(1);
   });
 

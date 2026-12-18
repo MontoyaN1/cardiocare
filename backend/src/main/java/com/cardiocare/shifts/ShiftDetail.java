@@ -10,15 +10,15 @@ public record ShiftDetail(
         Instant endsAt,
         List<AssignmentDetail> assignments) {
 
-    public record AssignmentDetail(Long userId) {
+    public record AssignmentDetail(Long userId, String username, String fullName, List<String> roles) {
     }
 
-    static ShiftDetail from(Shift shift, List<Long> userIds) {
+    static ShiftDetail from(Shift shift, List<AssignmentDetail> assignments) {
         return new ShiftDetail(
                 shift.getId(),
                 shift.getName(),
                 shift.getStartsAt(),
                 shift.getEndsAt(),
-                userIds.stream().map(AssignmentDetail::new).toList());
+                assignments);
     }
 }

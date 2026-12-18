@@ -1,7 +1,7 @@
 import { HttpRequest } from '@angular/common/http';
 import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Handover, SessionStore, Tarea, Turno, UserSession } from '@cardiocare/shared';
+import { Handover, ProfesionalTurno, SessionStore, Tarea, Turno, UserSession } from '@cardiocare/shared';
 
 /** Datos 100% ficticios para pruebas. */
 export const fakeShift = (id: number, overrides: Partial<Turno> = {}): Turno => ({
@@ -12,6 +12,22 @@ export const fakeShift = (id: number, overrides: Partial<Turno> = {}): Turno => 
   assignments: [],
   ...overrides,
 });
+
+export const fakeStaff: ProfesionalTurno[] = [
+  { id: 1, username: 'admin', fullName: 'Administrador CardioCare', roles: ['ADMIN'] },
+  { id: 2, username: 'enfermera1', fullName: 'Enfermera Demo Uno', roles: ['ENFERMERO'] },
+  { id: 7, username: 'jefe1', fullName: 'Jefe Demo Turno', roles: ['JEFE_ENFERMERIA'] },
+];
+
+export const fakeAssignment = (userId: number) => {
+  const person = fakeStaff.find((row) => row.id === userId);
+  return {
+    userId,
+    username: person?.username ?? `user${userId}`,
+    fullName: person?.fullName ?? `Profesional ${userId}`,
+    roles: person?.roles ?? [],
+  };
+};
 
 export const fakeHandover = (id: number, overrides: Partial<Handover> = {}): Handover => ({
   id,

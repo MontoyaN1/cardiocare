@@ -2,6 +2,22 @@
   display: block;
 }
 
-.head {
+.cc-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
+  gap: var(--cc-space-fluid-s);
+}
+
+.cc-table th,
+.cc-table td {
+  text-align: center;
+}
+
+.cc-table td .cc-cluster,
+.cc-table td .cc-btn,
+.cc-table td a.cc-btn {
+  display: inline-flex;
+  justify-content: center;
 }

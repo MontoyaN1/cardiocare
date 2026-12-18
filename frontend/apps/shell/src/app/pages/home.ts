@@ -1,22 +1,20 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { SessionStore } from '@cardiocare/shared';
+import { Icon } from '@cardiocare/shared';
 import { ManifestService } from '../remotes/manifest.service';
 
 @Component({
   selector: 'cc-home',
-  imports: [RouterLink],
+  imports: [RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './home.css',
   template: `
-    <section class="cc-stack">
-      <h1 class="cc-display">CardioCare</h1>
-      @if (session.user(); as user) {
-        <p class="cc-prose">
-          Hola, {{ user.fullName || user.username }}. Prototipo educativo de gestión del cuidado postoperatorio
-          cardiovascular. Todos los datos son ficticios.
-        </p>
-      }
+    <section class="home cc-stack">
+      <header class="cc-page-header">
+        <div class="cc-page-header__lead">
+          <h1 class="cc-display">Secciones</h1>
+        </div>
+      </header>
 
       @if (manifest.loading()) {
         <p class="cc-muted" role="status">Cargando módulos…</p>
@@ -27,16 +25,33 @@ import { ManifestService } from '../remotes/manifest.service';
       } @else {
         <ul class="cc-grid-auto modules">
           @for (remote of manifest.visible(); track remote.name) {
-            <li class="cc-card">
-              <a class="cc-title" [routerLink]="['/', remote.path]">{{ remote.label }}</a>
+            <li>
+              <a class="cc-tile" [routerLink]="['/', remote.path]">
+                <span class="cc-tile__icon"><cc-icon [name]="remote.icon" /></span>
+                <h2 class="cc-tile__title">{{ remote.label }}</h2>
+                <p class="cc-tile__hint">{{ remote.hint }}</p>
+                <span class="tile__go">
+                  Abrir
+                  <cc-icon name="arrow-right" />
+                </span>
+              </a>
             </li>
           }
         </ul>
       }
+
+      <a class="cc-tile docs-tile" routerLink="/documentacion" data-testid="docs-tile">
+        <span class="cc-tile__icon"><cc-icon name="clipboard" /></span>
+        <h2 class="cc-tile__title">Documentación</h2>
+        <p class="cc-tile__hint">Roles, módulos y procesos del prototipo</p>
+        <span class="tile__go">
+          Abrir
+          <cc-icon name="arrow-right" />
+        </span>
+      </a>
     </section>
   `,
 })
 export class Home {
   protected readonly manifest = inject(ManifestService);
-  protected readonly session = inject(SessionStore);
 }

@@ -4,6 +4,7 @@ import com.cardiocare.common.PageResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -45,5 +46,12 @@ public class EpisodeController {
     EpisodeDetail create(@RequestBody @jakarta.validation.Valid EpisodeCreateRequest request,
             Authentication authentication) {
         return episodeService.create(request, authentication.getName());
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('episodes:write')")
+    void delete(@PathVariable Long id, Authentication authentication) {
+        episodeService.delete(id, authentication.getName());
     }
 }

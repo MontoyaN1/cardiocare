@@ -10,6 +10,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -140,11 +141,55 @@ class Fase4TurnosHandoversTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userId\":" + idDe("enfermera1") + "}"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.assignments[0].userId").value(idDe("enfermera1")));
+                .andExpect(jsonPath("$.assignments[0].userId").value(idDe("enfermera1")))
+                .andExpect(jsonPath("$.assignments[0].fullName").isNotEmpty())
+                .andExpect(jsonPath("$.assignments[0].username").value("enfermera1"));
+
+        mvc.perform(get("/shift-staff").header("Authorization", bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.username=='enfermera1')].fullName").isNotEmpty());
 
         mvc.perform(post("/shifts/9999/assignments").header("Authorization", bearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userId\":" + idDe("enfermera1") + "}"))
+                .andExpect(status().isNotFound());
+
+        mvc.perform(delete("/shifts/" + shiftId + "/assignments/" + idDe("enfermera1"))
+                        .header("Authorization", bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.assignments").isEmpty());
+    }
+
+    @Test
+    void actualizarYEliminarTurno() throws Exception {
+        String creado = mvc.perform(post("/shifts").header("Authorization", bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Turno editable","startsAt":"2026-12-10T07:00:00Z",
+                                 "endsAt":"2026-12-10T19:00:00Z"}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int shiftId = Integer.parseInt(creado.replaceAll(".*\"id\":(\\d+).*", "$1"));
+
+        mvc.perform(patch("/shifts/" + shiftId).header("Authorization", bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Turno editado","startsAt":"2026-12-10T08:00:00Z",
+                                 "endsAt":"2026-12-10T20:00:00Z"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Turno editado"));
+
+        mvc.perform(delete("/shifts/" + shiftId).header("Authorization", bearer()))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(patch("/shifts/" + shiftId).header("Authorization", bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Turno fantasma","startsAt":"2026-12-10T08:00:00Z",
+                                 "endsAt":"2026-12-10T20:00:00Z"}
+                                """))
                 .andExpect(status().isNotFound());
     }
 

@@ -1,8 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { FieldTree, form, FormField, maxLength, required, submit, validate } from '@angular/forms/signals';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Field, NoticeService, PacienteNuevo } from '@cardiocare/shared';
+import { ActivatedRoute, Router } from '@angular/router';
+import { Field, Icon, NoticeService, PacienteNuevo } from '@cardiocare/shared';
 import { ClinicalApi } from '../data/clinical.api';
 
 const DOCUMENT_TYPES = ['CC', 'TI', 'CE', 'PA'] as const;
@@ -26,15 +26,17 @@ function saveErrorMessage(error: unknown): string {
 
 @Component({
   selector: 'cc-patient-form',
-  imports: [FormField, Field, RouterLink],
+  imports: [FormField, Field, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './patient-form.css',
   template: `
-    <section class="cc-stack">
-      <h1 class="cc-title">Nuevo paciente</h1>
-      <p class="cc-muted">Registro de un paciente ficticio de demostración.</p>
-
-      <form class="cc-card cc-stack" novalidate (submit)="onSubmit($event)">
+    <div class="cc-stack" [class.cc-card]="!embedded()">
+      @if (!embedded()) {
+        <header class="cc-toolbar">
+          <h1 class="cc-title">Agregar paciente</h1>
+        </header>
+      }
+      <form class="cc-stack" novalidate data-testid="patient-form" (submit)="onSubmit($event)">
         <div class="grid">
           <cc-field label="Tipo de documento" inputId="pf-doctype" [required]="true" [error]="error(f.documentType)">
             <select id="pf-doctype" class="cc-input" [formField]="f.documentType">
@@ -86,14 +88,20 @@ function saveErrorMessage(error: unknown): string {
           <p class="cc-alert cc-alert--error" role="alert" data-testid="form-error">{{ formError() }}</p>
         }
 
-        <div class="actions cc-cluster">
+        <div class="cc-actions">
           <button class="cc-btn cc-btn--primary cc-hit" type="submit" [disabled]="saving()">
-            {{ saving() ? 'Guardando…' : 'Guardar paciente' }}
+            <cc-icon name="check" />
+            {{ saving() ? 'Guardando…' : 'Guardar' }}
           </button>
-          <a class="cc-btn cc-hit" routerLink="..">Cancelar</a>
+          @if (!embedded()) {
+            <button class="cc-btn cc-btn--ghost cc-hit" type="button" (click)="onCancel()">
+              <cc-icon name="x" />
+              Cancelar
+            </button>
+          }
         </div>
       </form>
-    </section>
+    </div>
   `,
 })
 export class PatientForm {
@@ -101,6 +109,10 @@ export class PatientForm {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly notice = inject(NoticeService);
+
+  readonly embedded = input(false);
+  readonly saved = output<number>();
+  readonly cancelled = output<void>();
 
   protected readonly documentTypes = DOCUMENT_TYPES;
   protected readonly sexes = SEXES;
@@ -139,6 +151,14 @@ export class PatientForm {
     return state.errors()[0]?.message ?? null;
   }
 
+  protected onCancel(): void {
+    if (this.embedded()) {
+      this.cancelled.emit();
+      return;
+    }
+    void this.router.navigate(['..'], { relativeTo: this.route });
+  }
+
   protected onSubmit(event: Event): void {
     event.preventDefault();
     void submit(this.f, async () => {
@@ -150,7 +170,11 @@ export class PatientForm {
           this.api.createPatient(this.toBody()).subscribe({ next: resolve, error: reject }),
         );
         this.notice.show('Paciente registrado.', 'info');
-        await this.router.navigate(['..', created.id], { relativeTo: this.route });
+        if (this.embedded()) {
+          this.saved.emit(created.id);
+        } else {
+          await this.router.navigate(['..', created.id], { relativeTo: this.route });
+        }
       } catch (error) {
         if (error instanceof HttpErrorResponse && error.status === 409) {
           this.duplicate.set(true);

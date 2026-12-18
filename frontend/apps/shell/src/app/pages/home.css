@@ -1,5 +1,11 @@
 :host {
   display: block;
+  container-type: inline-size;
+}
+
+.home {
+  max-width: var(--cc-content-max);
+  margin-inline: auto;
 }
 
 .modules {
@@ -8,13 +14,17 @@
   padding: 0;
 }
 
-.modules a {
-  color: var(--cc-color-accent);
-  text-decoration: none;
-  display: block;
-  min-height: var(--cc-touch-min);
+.docs-tile {
+  max-width: var(--cc-content-max);
 }
 
-.modules a:hover {
-  text-decoration: underline;
+.tile__go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cc-space-2);
+  margin-block-start: auto;
+  font-size: var(--cc-fs-small);
+  font-weight: 700;
+  color: var(--cc-color-accent);
 }

@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { AiBorrador, AiSeccion, Badge, formatDateTime, NoticeService } from '@cardiocare/shared';
+import { AiBorrador, AiSeccion, Badge, formatDateTime, Icon, NoticeService } from '@cardiocare/shared';
 import { CareApi, sourceLabel } from '../data/care.api';
 
 type Review = 'pending' | 'accepted';
@@ -21,20 +21,23 @@ function requestErrorMessage(error: unknown): string {
  */
 @Component({
   selector: 'cc-ai-draft',
-  imports: [Badge],
+  imports: [Badge, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './ai-draft.css',
   template: `
     <section class="cc-stack" aria-labelledby="ai-title">
-      <div class="head cc-cluster">
-        <h2 id="ai-title" class="cc-title">Resumen asistido por IA</h2>
-        <button class="cc-btn cc-hit" type="button" [disabled]="loading()" (click)="generate()">
-          {{ loading() ? 'Generando…' : draft() ? 'Generar de nuevo' : 'Generar borrador' }}
+      <div class="cc-toolbar">
+        @if (showTitle()) {
+          <h2 id="ai-title" class="cc-title">Resumen IA</h2>
+        } @else {
+          <span class="cc-visually-hidden" id="ai-title">Resumen IA</span>
+        }
+        <button class="cc-btn cc-btn--secondary cc-hit" type="button" [disabled]="loading()" (click)="generate()">
+          <cc-icon name="sparkles" />
+          {{ loading() ? 'Generando…' : draft() ? 'Regenerar' : 'Generar' }}
         </button>
       </div>
-      <p class="cc-muted">
-        Reformatea los registros del episodio y cita su fuente. No diagnostica, no prescribe y no se guarda como nota clínica.
-      </p>
+      <a class="cc-help-link" href="/documentacion#ia">¿Qué hace CardioCare AI?</a>
 
       @if (failure()) {
         <p class="cc-alert cc-alert--error" role="alert" data-testid="ai-error">{{ failure() }}</p>
@@ -43,14 +46,13 @@ function requestErrorMessage(error: unknown): string {
       @if (draft(); as d) {
         @if (d.status === 'UNAVAILABLE') {
           <p class="cc-alert cc-alert--warning" role="status" data-testid="ai-unavailable">
-            El servicio de IA no está disponible en este momento. El seguimiento del episodio sigue funcionando con normalidad; puedes redactar
-            el resumen manualmente en las notas de evolución.
+            IA no disponible. El seguimiento sigue activo; resume en notas si lo necesitas.
           </p>
         } @else {
           <article class="draft cc-card cc-stack" data-testid="ai-draft">
             <p class="cc-cluster">
               <cc-badge tone="warning" data-testid="ai-marker">
-                {{ review() === 'accepted' ? 'Generado por IA — revisado por ti, no guardado' : 'Generado por IA — pendiente de revisión humana' }}
+                {{ review() === 'accepted' ? 'IA · revisado' : 'IA · pendiente' }}
               </cc-badge>
               <span class="meta cc-muted">{{ d.generator ?? 'generador desconocido' }} · {{ dateTime(d.createdAt) }}</span>
             </p>
@@ -87,20 +89,29 @@ function requestErrorMessage(error: unknown): string {
             }
 
             @if (review() === 'accepted') {
-              <p class="cc-alert" role="status" data-testid="ai-accepted">
-                Aceptado solo en esta pantalla: no se guardó en el expediente. Para dejar constancia, redáctalo tú en las notas de evolución.
+              <p class="cc-alert cc-align-center" role="status" data-testid="ai-accepted">
+                Aceptado aquí · no se guardó. Redáctalo en Notas si hace falta.
               </p>
             }
 
-            <div class="actions cc-cluster">
+            <div class="cc-actions">
               @if (editing()) {
-                <button class="cc-btn cc-btn--primary cc-hit" type="button" (click)="editing.set(false)">Listo</button>
+                <button class="cc-btn cc-btn--primary cc-hit" type="button" (click)="editing.set(false)">
+                  <cc-icon name="check" />
+                  Listo
+                </button>
               } @else {
                 @if (review() === 'pending') {
-                  <button class="cc-btn cc-btn--primary cc-hit" type="button" (click)="accept()">Aceptar</button>
+                  <button class="cc-btn cc-btn--primary cc-hit" type="button" (click)="accept()">
+                    <cc-icon name="check" />
+                    Aceptar
+                  </button>
                 }
                 <button class="cc-btn cc-hit" type="button" (click)="editing.set(true)">Corregir</button>
-                <button class="cc-btn cc-hit" type="button" (click)="discard()">Descartar</button>
+                <button class="cc-btn cc-btn--ghost cc-hit" type="button" (click)="discard()">
+                  <cc-icon name="x" />
+                  Descartar
+                </button>
               }
             </div>
           </article>
@@ -114,6 +125,7 @@ export class AiDraft {
   private readonly notice = inject(NoticeService);
 
   readonly episodeId = input.required<number>();
+  readonly showTitle = input(true);
 
   protected readonly dateTime = formatDateTime;
   protected readonly source = sourceLabel;

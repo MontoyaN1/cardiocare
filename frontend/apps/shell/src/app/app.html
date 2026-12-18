@@ -1,48 +1,69 @@
-<div class="frame">
-  <header class="topbar">
-    <a class="brand" routerLink="/">CardioCare</a>
-    <span class="notice">{{ notice }}</span>
-    @if (session.user(); as user) {
-      <div class="session cc-cluster">
-        <span class="session__name" data-testid="session-name">{{ user.fullName || user.username }}</span>
-        <button class="cc-btn cc-hit" type="button" (click)="logout()">Salir</button>
-      </div>
-    }
-  </header>
+<div class="frame" [class.cc-surface-wash]="session.isAuthenticated()" [class.frame--login]="!session.isAuthenticated()">
+  @if (showTopbar()) {
+    <header class="topbar">
+      <a class="cc-brand-mark" routerLink="/" [attr.aria-label]="brandLabel() + ' — ir a inicio'">
+        <img class="cc-brand-mark__logo" src="/imagenes/logos/logo.png" alt="" />
+        <span>{{ brandLabel() }}</span>
+      </a>
+      @if (session.user(); as user) {
+        <div class="session cc-cluster">
+          <span class="session__chip">
+            <cc-icon name="user" />
+            <span class="session__name" data-testid="session-name">{{ user.fullName || user.username }}</span>
+          </span>
+          <button class="cc-btn cc-btn--ghost cc-hit cc-attention" type="button" (click)="logout()">
+            <cc-icon name="logout" />
+            Salir
+          </button>
+        </div>
+      }
+    </header>
+  } @else if (!session.isAuthenticated()) {
+    <div class="auth-brand">
+      <span class="cc-brand-mark" aria-label="CardioCare">
+        <img class="cc-brand-mark__logo" src="/imagenes/logos/logo.png" alt="" />
+        <span>CardioCare</span>
+      </span>
+    </div>
+  }
 
-  @if (notices.notice(); as toast) {
+  @for (toast of toastQueue(); track toast.id) {
     <div
-      class="toast cc-alert"
-      [class.cc-alert--warning]="toast.kind === 'warning'"
-      [class.cc-alert--error]="toast.kind === 'error'"
+      class="toast"
+      [class.toast--info]="toast.kind === 'info'"
+      [class.toast--warning]="toast.kind === 'warning'"
+      [class.toast--error]="toast.kind === 'error'"
       role="status"
       aria-live="polite"
       data-testid="notice"
+      [style.--toast-ms]="notices.durationMs + 'ms'"
     >
-      <span>{{ toast.message }}</span>
-      <button class="cc-btn cc-hit" type="button" (click)="notices.dismiss()">Cerrar</button>
+      <div class="toast__body">
+        <span class="toast__msg">
+          <cc-icon [name]="toastIcon(toast.kind)" />
+          {{ toast.message }}
+        </span>
+        <button
+          class="toast__close cc-btn cc-btn--ghost"
+          type="button"
+          aria-label="Cerrar aviso"
+          (click)="notices.dismiss()"
+        >
+          <cc-icon name="x" />
+        </button>
+      </div>
+      <span class="toast__timer" aria-hidden="true"></span>
     </div>
   }
 
   <div class="body" [class.body--solo]="!session.isAuthenticated()">
-    @if (session.isAuthenticated()) {
-      <nav class="nav" aria-label="Módulos">
-        <ul class="nav__list cc-cluster">
-          <li>
-            <a class="nav__link cc-hit" routerLink="/" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }"
-              >Inicio</a
-            >
-          </li>
-          @for (remote of manifest.visible(); track remote.name) {
-            <li>
-              <a class="nav__link cc-hit" [routerLink]="['/', remote.path]" routerLinkActive="is-active">{{ remote.label }}</a>
-            </li>
-          }
-        </ul>
-      </nav>
-    }
-
-    <main class="content">
+    <main class="content" [class.content--docs]="atDocs()">
+      @if (showHomeNav()) {
+        <a class="home-nav cc-btn cc-btn--ghost cc-hit cc-attention" routerLink="/" data-testid="home-nav">
+          <cc-icon name="home" />
+          Inicio
+        </a>
+      }
       <router-outlet />
     </main>
   </div>

@@ -20,7 +20,10 @@ async function loaded(handovers = [fakeHandover(1)], permissions = ['handovers:r
   return { fixture, http, el: fixture.nativeElement as HTMLElement };
 }
 
-const confirmButton = (el: HTMLElement) => Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Confirmar recepción')) as HTMLButtonElement | undefined;
+const confirmButton = (el: HTMLElement) =>
+  Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.replace(/\s+/g, ' ').includes('Confirmar recepción')) as
+    | HTMLButtonElement
+    | undefined;
 
 describe('HandoverList', () => {
   it('muestra las pendientes primero, con el conteo', async () => {
@@ -31,27 +34,30 @@ describe('HandoverList', () => {
     ]);
     const titles = Array.from(el.querySelectorAll('cc-handover-card article')).map((a) => a.getAttribute('data-pending'));
     expect(titles).toEqual(['true', 'true', null]);
-    expect(el.querySelector('[data-testid="pending-count"]')?.textContent).toContain('2 entregas pendientes');
+    expect(el.querySelector('[data-testid="pending-count"]')?.textContent).toContain('2 pendientes');
   });
 
-  it('muestra las 4 secciones SBAR de cada entrega', async () => {
-    const { el } = await loaded([fakeHandover(1)]);
+  it('muestra las 4 secciones SBAR al expandir el detalle', async () => {
+    const { fixture, el } = await loaded([fakeHandover(1)]);
+    expect(el.querySelector('dl.sbar')).toBeNull();
+    (Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Ver contenido SBAR')) as HTMLButtonElement).click();
+    fixture.detectChanges();
     const dts = Array.from(el.querySelectorAll('dt')).map((d) => d.textContent?.replace(/\s+/g, ' ').trim());
     expect(dts).toEqual(['S Situación', 'B Antecedentes', 'A Evaluación', 'R Recomendación']);
     expect(el.textContent).toContain('Recomendación 1');
   });
 
-  it('quien no tiene handovers:receive no ve el botón de confirmar', async () => {
+  it('quien no tiene handovers:receive no ve el botón de confirmar recepción', async () => {
     const { el } = await loaded([fakeHandover(1)], ['handovers:read', 'handovers:write', 'tasks:read']);
     expect(confirmButton(el)).toBeUndefined();
   });
 
-  it('"Nueva entrega" solo con handovers:write', async () => {
+  it('"Agregar entrega" solo con handovers:write', async () => {
     const withWrite = await loaded([], ['handovers:read', 'handovers:write']);
-    expect(withWrite.el.textContent).toContain('Nueva entrega');
+    expect(withWrite.el.querySelector('[data-testid="handover-add"]')?.textContent).toMatch(/Agregar entrega/);
     TestBed.resetTestingModule();
     const without = await loaded([], ['handovers:read']);
-    expect(without.el.textContent).not.toContain('Nueva entrega');
+    expect(without.el.querySelector('[data-testid="handover-add"]')).toBeNull();
   });
 
   it('confirmar envía la identidad de la sesión, recarga y muestra las pendientes transferidas', async () => {
@@ -76,10 +82,12 @@ describe('HandoverList', () => {
   it('una entrega ya recibida ofrece ver las pendientes del episodio bajo demanda', async () => {
     const { fixture, http, el } = await loaded([fakeHandover(1, { receivedBy: 9, receivedAt: '2026-12-02T10:00:00Z' })]);
     http.expectNone(isGet(TASKS));
-    (Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Ver actividades pendientes')) as HTMLButtonElement).click();
+    (Array.from(el.querySelectorAll('button')).find((b) =>
+      b.textContent?.replace(/\s+/g, ' ').includes('Ver actividades pendientes'),
+    ) as HTMLButtonElement).click();
     (await nextMatch(fixture, http, isGet(TASKS))).flush(page([]));
     await settle(fixture);
-    expect(el.querySelector('[data-testid="pending-tasks"]')?.textContent).toContain('No hay actividades pendientes');
+    expect(el.querySelector('[data-testid="pending-tasks"]')?.textContent).toContain('Sin actividades pendientes');
   });
 
   it('409 al confirmar: mensaje fijo, sin cuerpo del servidor, y se vuelve a leer el estado', async () => {
@@ -103,6 +111,8 @@ describe('HandoverList', () => {
 
   it('filtrar por episodio envía episodeId y reinicia la página', async () => {
     const { fixture, http, el } = await loaded([fakeHandover(1)]);
+    (el.querySelector('[data-testid="handover-filter-toggle"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
     const input = el.querySelector('#handover-episode') as HTMLInputElement;
     input.value = '4';
     (el.querySelector('form[role="search"]') as HTMLFormElement).dispatchEvent(new Event('submit', { cancelable: true }));

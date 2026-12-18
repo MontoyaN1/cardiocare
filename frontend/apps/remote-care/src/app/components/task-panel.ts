@@ -8,14 +8,14 @@ import {
   EstadoTarea,
   Field,
   formatDateTime,
+  ListScroll,
   NoticeService,
   PaginaTareas,
-  Paginator,
   SessionStore,
   State,
   Tarea,
 } from '@cardiocare/shared';
-import { CareApi, isOverdue, NEXT_STATUS, TASK_PAGE_SIZE, TASKS_URL } from '../data/care.api';
+import { CareApi, isOverdue, NEXT_STATUS, TASK_PAGE_MAX, TASK_PAGE_SIZE, TASK_PAGE_STEP, TASKS_URL } from '../data/care.api';
 
 const STATUS: Record<EstadoTarea, { label: string; tone: BadgeTone }> = {
   PENDING: { label: 'Pendiente', tone: 'warning' },
@@ -51,15 +51,23 @@ function createErrorMessage(error: unknown): string {
  */
 @Component({
   selector: 'cc-task-panel',
-  imports: [FormField, Field, Badge, State, Paginator, RouterLink],
+  imports: [FormField, Field, Badge, State, ListScroll, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './section.css',
   template: `
-    <section class="cc-stack" aria-labelledby="tasks-title">
-      <h2 id="tasks-title" class="cc-title">Actividades</h2>
+    <section class="cc-stack" [attr.aria-labelledby]="showTitle() ? 'tasks-title' : null" [attr.aria-label]="showTitle() ? null : 'Actividades'">
+      @if (showTitle()) {
+        <h2 id="tasks-title" class="cc-title">Actividades</h2>
+      }
 
       @if (episodeId() !== null && canWrite() && !closed()) {
-        <form class="cc-card cc-stack" novalidate (submit)="onCreate($event)" aria-label="Nueva actividad">
+        <form
+          class="register cc-stack"
+          [class.cc-card]="showTitle()"
+          novalidate
+          (submit)="onCreate($event)"
+          aria-label="Nueva actividad"
+        >
           <div class="fields">
             <cc-field label="Título" inputId="task-title" [required]="true" [error]="error(f.title)">
               <input id="task-title" class="cc-input" autocomplete="off" [formField]="f.title" [attr.aria-invalid]="!!error(f.title)" />
@@ -113,7 +121,13 @@ function createErrorMessage(error: unknown): string {
         @if (data.content.length === 0) {
           <cc-state kind="empty" [message]="filtered() ? 'Ninguna actividad coincide con los filtros.' : 'Aún no hay actividades.'" />
         } @else {
-          <div class="cc-table-wrap">
+          <cc-list-scroll
+            label="Lista de actividades"
+            [loaded]="data.content.length"
+            [total]="data.totalElements"
+            [loadingMore]="tasks.isLoading()"
+            (loadMore)="loadMore()"
+          >
             <table class="cc-table">
               <caption class="cc-visually-hidden">
                 Actividades asistenciales
@@ -161,14 +175,7 @@ function createErrorMessage(error: unknown): string {
                 }
               </tbody>
             </table>
-          </div>
-          <cc-paginator
-            [page]="data.page"
-            [size]="data.size"
-            [total]="data.totalElements"
-            [sizes]="sizes"
-            (pageChange)="page.set($event)"
-          />
+          </cc-list-scroll>
         }
       }
     </section>
@@ -181,22 +188,22 @@ export class TaskPanel {
 
   readonly episodeId = input<number | null>(null);
   readonly closed = input(false);
+  readonly showTitle = input(true);
 
   protected readonly statuses: EstadoTarea[] = ['PENDING', 'IN_PROGRESS', 'COMPLETED'];
-  protected readonly sizes = [TASK_PAGE_SIZE];
   protected readonly dateTime = formatDateTime;
   protected readonly canWrite = computed(() => this.session.can({ permissions: ['tasks:write'] }));
 
   protected readonly status = signal<EstadoTarea | ''>('');
   protected readonly overdueOnly = signal(false);
-  protected readonly page = signal(0);
+  protected readonly size = signal(TASK_PAGE_SIZE);
   protected readonly filtered = computed(() => this.status() !== '' || this.overdueOnly());
 
   protected readonly tasks = httpResource<PaginaTareas>(() => ({
     url: TASKS_URL,
     params: {
-      page: this.page(),
-      size: TASK_PAGE_SIZE,
+      page: 0,
+      size: this.size(),
       ...(this.episodeId() !== null ? { episodeId: this.episodeId() as number } : {}),
       ...(this.status() ? { status: this.status() } : {}),
       ...(this.overdueOnly() ? { overdue: true } : {}),
@@ -221,12 +228,17 @@ export class TaskPanel {
 
   protected setStatus(event: Event): void {
     this.status.set((event.target as HTMLSelectElement).value as EstadoTarea | '');
-    this.page.set(0);
+    this.size.set(TASK_PAGE_SIZE);
   }
 
   protected setOverdue(event: Event): void {
     this.overdueOnly.set((event.target as HTMLInputElement).checked);
-    this.page.set(0);
+    this.size.set(TASK_PAGE_SIZE);
+  }
+
+  protected loadMore(): void {
+    if (this.size() >= TASK_PAGE_MAX) return;
+    this.size.update((n) => Math.min(TASK_PAGE_MAX, n + TASK_PAGE_STEP));
   }
 
   protected async advance(task: Tarea): Promise<void> {
@@ -288,7 +300,7 @@ export class TaskPanel {
         );
         this.notice.show('Actividad creada.', 'info');
         this.f().reset({ title: '', description: '', dueDate: '' });
-        this.page.set(0);
+        this.size.set(TASK_PAGE_SIZE);
         this.tasks.reload();
       } catch (error) {
         this.createError.set(createErrorMessage(error));

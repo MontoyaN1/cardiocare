@@ -3,6 +3,19 @@
   container-type: inline-size;
 }
 
+.cc-table th,
+.cc-table td {
+  text-align: center;
+}
+
+.cc-table td .cc-cluster,
+.cc-table td .overdue-cell,
+.cc-table td .cc-btn {
+  display: inline-flex;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
 /* Campos del formulario: columnas automáticas según el ancho disponible del contenedor */
 .fields {
   display: grid;
@@ -48,6 +61,15 @@
 .filters .cc-input {
   inline-size: auto;
   min-inline-size: 10rem;
+}
+
+.register:not(.cc-card) {
+  padding-block-end: var(--cc-space-fluid-m);
+  border-block-end: var(--cc-border-width) solid var(--cc-color-border);
+}
+
+.history {
+  padding-block-start: var(--cc-space-2);
 }
 
 .check {

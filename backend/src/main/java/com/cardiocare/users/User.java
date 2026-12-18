@@ -78,4 +78,21 @@ public class User {
     public void assignRole(Role role) {
         roles.add(role);
     }
+
+    public void rename(String fullName) {
+        this.fullName = fullName;
+    }
+
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+    }
+
+    public void changePassword(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
+    public void replaceRoles(Set<Role> next) {
+        roles.clear();
+        roles.addAll(next);
+    }
 }

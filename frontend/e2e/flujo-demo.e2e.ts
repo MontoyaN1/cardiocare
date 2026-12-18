@@ -106,30 +106,39 @@ test('1. Admin inicia sesión, ve su panel acotado y crea un turno con asignaci�
 
   await admin.goto('/shifts');
   const name = `Turno E2E ${stamp}`;
+  await admin.getByTestId('shift-add').click();
   await admin.fill('#shift-name', name);
   await admin.fill('#shift-start', '2031-03-01T07:00');
   await admin.fill('#shift-end', '2031-03-01T19:00');
-  await admin.getByRole('button', { name: 'Crear turno' }).click();
-  const card = admin.locator('li.cc-card', { hasText: name });
-  await findAcrossPages(admin, card);
-  await expect(card).toBeVisible();
-  await card.getByRole('button', { name: 'Asignarme' }).click();
-  await expect(card.getByText('(tú)')).toBeVisible();
+  await admin.getByRole('button', { name: 'Crear' }).click();
+  const row = admin.locator('[data-testid="shift-list"] tbody tr', { hasText: name });
+  await findAcrossPages(admin, row);
+  await expect(row).toBeVisible();
+  await row.getByRole('button', { name: 'Editar ' + name }).click();
+  await admin.getByRole('button', { name: 'Asignarme' }).click();
+  await admin.getByTestId('shift-save').click();
+  await expect(admin.getByTestId('shift-form')).toHaveCount(0);
+  await row.getByRole('button', { name: 'Ver ' + name }).click();
+  await expect(admin.getByTestId('shift-view').getByText('(tú)')).toBeVisible();
+  await expect(admin.getByTestId('shift-view').getByTestId('shift-staff-select')).toHaveCount(0);
 });
 
 test('2. Se registra un paciente ficticio y se crea su episodio postoperatorio', async () => {
-  await admin.goto('/clinical/new');
+  await admin.goto('/clinical');
+  await admin.getByTestId('patient-add').click();
+  await expect(admin.getByTestId('patient-create')).toBeVisible();
   await admin.selectOption('#pf-doctype', { index: 1 });
   await admin.fill('#pf-docnumber', `E2E${stamp}`);
   await admin.fill('#pf-first', patientName.first);
   await admin.fill('#pf-last', patientName.last);
-  await admin.getByRole('button', { name: 'Guardar paciente' }).click();
+  await admin.getByRole('button', { name: 'Guardar' }).click();
   await expect(admin.getByRole('heading', { name: `${patientName.first} ${patientName.last}` })).toBeVisible();
   patientId = Number(new URL(admin.url()).pathname.split('/').pop());
   expect(patientId).toBeGreaterThan(0);
 
-  await admin.getByRole('button', { name: 'Nuevo episodio' }).click();
-  await admin.getByRole('button', { name: 'Crear episodio' }).click();
+  await admin.getByRole('button', { name: 'Agregar episodio' }).click();
+  await expect(admin.getByTestId('episode-create')).toBeVisible();
+  await admin.getByRole('button', { name: 'Crear' }).click();
   const discharge = admin.getByRole('button', { name: /Registrar alta del episodio \d+/ });
   await expect(discharge).toBeVisible();
   episodeId = Number(/(\d+)$/.exec((await discharge.getAttribute('aria-label')) ?? '')?.[1]);
@@ -150,6 +159,7 @@ test('3. Enfermería ve sus actividades, no entra a administración ni a pacient
 
 test('4. Enfermería registra signos vitales, una nota y una actividad del episodio', async () => {
   await nurse.goto(`/care/episodes/${episodeId}`);
+  await expect(nurse.getByTestId('episode-tabs')).toBeVisible();
   await nurse.fill('#vs-heartRate', '999');
   await nurse.getByRole('button', { name: 'Registrar signos vitales' }).click();
   await expect(nurse.getByText('debe estar entre 0 y 300')).toBeVisible();
@@ -159,10 +169,12 @@ test('4. Enfermería registra signos vitales, una nota y una actividad del episo
   await nurse.getByRole('button', { name: 'Registrar signos vitales' }).click();
   await expect(nurse.locator('cc-vitals-section tbody tr')).toHaveCount(1);
 
+  await nurse.getByRole('button', { name: 'Notas' }).click();
   await nurse.fill('#note-content', `Evolución ficticia ${stamp}: paciente estable.`);
-  await nurse.getByRole('button', { name: 'Agregar nota' }).click();
+  await nurse.getByRole('button', { name: 'Agregar' }).click();
   await expect(nurse.locator('cc-notes-section li', { hasText: `Evolución ficticia ${stamp}` })).toBeVisible();
 
+  await nurse.getByRole('button', { name: 'Actividades' }).click();
   await nurse.fill('#task-title', `Control de herida ${stamp}`);
   await nurse.getByRole('button', { name: 'Crear actividad' }).click();
   await expect(nurse.getByText(`Control de herida ${stamp}`)).toBeVisible();
@@ -170,40 +182,47 @@ test('4. Enfermería registra signos vitales, una nota y una actividad del episo
 
 test('5. CardioCare AI: borrador con fuentes, marcado de revisión; aceptar no crea notas', async () => {
   await nurse.goto(`/care/episodes/${episodeId}`);
+  await nurse.getByRole('button', { name: 'Notas' }).click();
   const notes = nurse.locator('cc-notes-section li');
   await expect(notes.first()).toBeVisible();
   const before = await notes.count();
 
-  await nurse.getByRole('button', { name: 'Generar borrador' }).click();
-  await expect(nurse.getByTestId('ai-marker')).toContainText('pendiente de revisión humana', { timeout: 30_000 });
+  await nurse.getByRole('button', { name: 'Resumen IA' }).click();
+  await nurse.getByRole('button', { name: 'Generar' }).click();
+  await expect(nurse.getByTestId('ai-marker')).toContainText('IA · pendiente', { timeout: 30_000 });
   await expect(nurse.getByTestId('ai-draft')).toContainText('Fuente:');
   await nurse.getByRole('button', { name: 'Aceptar' }).click();
   await expect(nurse.getByTestId('ai-accepted')).toBeVisible();
-  await expect(nurse.getByTestId('ai-marker')).toContainText('no guardado');
+  await expect(nurse.getByTestId('ai-marker')).toContainText('IA · revisado');
 
   await nurse.reload();
+  await nurse.getByRole('button', { name: 'Notas' }).click();
   await expect(notes.first()).toBeVisible();
   expect(await notes.count()).toBe(before);
+  await nurse.getByRole('button', { name: 'Resumen IA' }).click();
   await expect(nurse.getByTestId('ai-draft')).toHaveCount(0);
 });
 
 test('6. Entrega de turno SBAR: enfermería entrega, otro usuario confirma y ve las pendientes', async () => {
-  await nurse.goto('/shifts/handovers/new');
+  await nurse.goto('/shifts/handovers');
+  await nurse.getByTestId('handover-add').click();
+  await expect(nurse.getByTestId('handover-create')).toBeVisible();
   await nurse.fill('#ho-episode', String(episodeId));
   await nurse.fill('#ho-situation', 'Situación ficticia: postoperatorio estable.');
   await nurse.fill('#ho-background', 'Antecedentes ficticios: sin novedades.');
   await nurse.fill('#ho-assessment', 'Evaluación ficticia: signos vitales dentro de rango.');
   await nurse.fill('#ho-recommendation', 'Recomendación ficticia: continuar el control.');
   await nurse.getByRole('button', { name: 'Registrar entrega' }).click();
-  await expect(nurse.getByRole('heading', { name: 'Nueva entrega de turno' })).toHaveCount(0);
+  await expect(nurse.getByTestId('handover-create')).toHaveCount(0);
 
   await admin.goto('/shifts/handovers');
+  await admin.getByTestId('handover-filter-toggle').click();
   await admin.fill('#handover-episode', String(episodeId));
   await admin.getByRole('button', { name: 'Filtrar' }).click();
   const card = admin.locator('article', { hasText: `Episodio #${episodeId}` });
   await expect(card.getByText('Pendiente de recepción')).toBeVisible();
   await card.getByRole('button', { name: 'Confirmar recepción' }).click();
-  await expect(card.getByText('Recibida')).toBeVisible();
+  await expect(card.getByText('Recepción confirmada')).toBeVisible();
   await expect(card.getByTestId('pending-tasks')).toContainText(`Control de herida ${stamp}`);
   await expect(card.getByTestId('pending-tasks')).toContainText('Profesional #1');
 });
@@ -212,15 +231,18 @@ test('7. Resiliencia: con la IA detenida la app sigue operando y el resumen fall
   stopAi();
   try {
     await nurse.goto(`/care/episodes/${episodeId}`);
-    await nurse.getByRole('button', { name: 'Generar borrador' }).click();
-    await expect(nurse.getByTestId('ai-unavailable')).toContainText('El servicio de IA no está disponible', { timeout: 45_000 });
+    await nurse.getByRole('button', { name: 'Resumen IA' }).click();
+    await nurse.getByRole('button', { name: 'Generar' }).click();
+    await expect(nurse.getByTestId('ai-unavailable')).toContainText('IA no disponible', { timeout: 45_000 });
     await expect(nurse.getByTestId('ai-draft')).toHaveCount(0);
 
     // El resto del seguimiento sigue funcionando.
+    await nurse.getByRole('button', { name: 'Notas' }).click();
     await nurse.fill('#note-content', `Nota con IA caída ${stamp}`);
-    await nurse.getByRole('button', { name: 'Agregar nota' }).click();
+    await nurse.getByRole('button', { name: 'Agregar' }).click();
     await expect(nurse.locator('cc-notes-section li', { hasText: `Nota con IA caída ${stamp}` })).toBeVisible();
     await admin.goto('/clinical');
+    await admin.getByTestId('patient-filter-toggle').click();
     await expect(admin.locator('#patient-search')).toBeVisible();
   } finally {
     startAi();
@@ -231,13 +253,14 @@ test('8. Alta hospitalaria demostrativa: cierra el episodio y bloquea la escritu
   await admin.goto(`/clinical/${patientId}`);
   await admin.getByRole('button', { name: `Registrar alta del episodio ${episodeId}` }).click();
   await admin.fill('#dc-instructions', 'Instrucciones ficticias de egreso.');
-  await admin.getByRole('button', { name: 'Registrar alta', exact: true }).click();
+  await admin.getByRole('button', { name: 'Alta', exact: true }).click();
   await expect(admin.getByText('Confirma el alta para continuar')).toBeVisible();
   await admin.check('#dc-confirm');
-  await admin.getByRole('button', { name: 'Registrar alta', exact: true }).click();
+  await admin.getByRole('button', { name: 'Alta', exact: true }).click();
   await expect(admin.getByText('Cerrado', { exact: true })).toBeVisible();
   await expect(admin.getByRole('button', { name: /Registrar alta del episodio/ })).toHaveCount(0);
 
   await admin.goto(`/care/episodes/${episodeId}`);
-  await expect(admin.getByText('El episodio está cerrado: no se agregan nuevas notas.')).toBeVisible();
+  await admin.getByRole('button', { name: 'Notas' }).click();
+  await expect(admin.getByText('Episodio cerrado: sin nuevas notas.')).toBeVisible();
 });

@@ -131,6 +131,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Desactiva un usuario ficticio
+         * @description Requiere permiso `users:write` (ADMIN). No borra el registro: deja `enabled=false` para conservar la trazabilidad clínica. No se puede desactivar la propia sesión ni al último administrador activo.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Usuario desactivado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UsuarioDetalle"];
+                    };
+                };
+                403: components["responses"]["Prohibido"];
+                404: components["responses"]["NoEncontrado"];
+                /** @description No se puede desactivar la sesión actual o al último administrador */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Actualiza nombre, roles, estado o contraseña de un usuario ficticio
+         * @description Requiere permiso `users:write` (ADMIN). El nombre de usuario no cambia. No se puede quitar el rol ADMIN ni desactivar al último administrador activo.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UsuarioActualizacion"];
+                };
+            };
+            responses: {
+                /** @description Usuario actualizado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UsuarioDetalle"];
+                    };
+                };
+                /** @description Datos inválidos o roles desconocidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+                403: components["responses"]["Prohibido"];
+                404: components["responses"]["NoEncontrado"];
+                /** @description La operación dejaría al prototipo sin administrador activo */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/roles": {
         parameters: {
             query?: never;
@@ -420,7 +521,41 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Elimina un episodio activo creado por error (RF-04)
+         * @description Solo episodios ACTIVE (sin alta). Elimina el episodio y sus registros dependientes; audita EPISODE_DELETED. Los episodios CLOSED no se borran (409).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Episodio eliminado */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Prohibido"];
+                404: components["responses"]["NoEncontrado"];
+                /** @description El episodio ya está cerrado (tiene alta) y no puede eliminarse */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -610,6 +745,46 @@ export interface paths {
         };
         trace?: never;
     };
+    "/shift-staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Profesionales habilitados que pueden cubrirse en un turno
+         * @description Requiere permiso `shifts:read`. Devuelve solo usuarios activos, sin credenciales.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Directorio de profesionales para asignar o consultar un turno */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProfesionalTurno"][];
+                    };
+                };
+                403: components["responses"]["Prohibido"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/shifts": {
         parameters: {
             query?: never;
@@ -682,6 +857,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/shifts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Elimina un turno y sus asignaciones
+         * @description Requiere permiso `shifts:write`.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Turno eliminado */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Prohibido"];
+                404: components["responses"]["NoEncontrado"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Actualiza el nombre y el horario de un turno
+         * @description Requiere permiso `shifts:write`.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TurnoNuevo"];
+                };
+            };
+            responses: {
+                /** @description Turno actualizado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TurnoDetalle"];
+                    };
+                };
+                /** @description Horarios inválidos (fin anterior o igual al inicio) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+                403: components["responses"]["Prohibido"];
+                404: components["responses"]["NoEncontrado"];
+            };
+        };
+        trace?: never;
+    };
     "/shifts/{id}/assignments": {
         parameters: {
             query?: never;
@@ -729,6 +985,50 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shifts/{id}/assignments/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Quita a un profesional del turno
+         * @description Requiere permiso `shifts:write`.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                    userId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Profesional desasignado; devuelve el turno actualizado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TurnoDetalle"];
+                    };
+                };
+                403: components["responses"]["Prohibido"];
+                404: components["responses"]["NoEncontrado"];
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -1171,6 +1471,16 @@ export interface components {
             enabled: boolean;
             roles: string[];
         };
+        UsuarioActualizacion: {
+            fullName: string;
+            /**
+             * Format: password
+             * @description Si se omite o va vacío, la contraseña no cambia
+             */
+            password?: string;
+            enabled?: boolean;
+            roles: string[];
+        };
         UsuarioNuevo: {
             username: string;
             /** Format: password */
@@ -1340,9 +1650,19 @@ export interface components {
             /** Format: date-time */
             endsAt: string;
         };
+        ProfesionalTurno: {
+            /** Format: int64 */
+            id: number;
+            username: string;
+            fullName: string;
+            roles: string[];
+        };
         AsignacionTurnoDetalle: {
             /** Format: int64 */
             userId: number;
+            username: string;
+            fullName: string;
+            roles: string[];
         };
         TurnoDetalle: {
             /** Format: int64 */

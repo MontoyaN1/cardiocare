@@ -1,7 +1,7 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { form, FormField, maxLength, required, submit, validate } from '@angular/forms/signals';
-import { Field, formatDateTime, NoticeService, Nota, PaginaNotas, SessionStore, State } from '@cardiocare/shared';
+import { Field, formatDateTime, Icon, NoticeService, Nota, PaginaNotas, SessionStore, State } from '@cardiocare/shared';
 import { CareApi, NOTES_URL } from '../data/care.api';
 
 export const NOTE_MAX_LENGTH = 4000;
@@ -22,16 +22,24 @@ function saveErrorMessage(error: unknown): string {
  */
 @Component({
   selector: 'cc-notes-section',
-  imports: [FormField, Field, State],
+  imports: [FormField, Field, State, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './section.css',
   template: `
-    <section class="cc-stack" aria-labelledby="notes-title">
-      <h2 id="notes-title" class="cc-title">Notas de evolución</h2>
+    <section class="cc-stack" [attr.aria-labelledby]="showTitle() ? 'notes-title' : null" [attr.aria-label]="showTitle() ? null : 'Notas'">
+      @if (showTitle()) {
+        <h2 id="notes-title" class="cc-title">Notas</h2>
+      }
 
       @if (canWrite() && !closed()) {
-        <form class="cc-card cc-stack" novalidate (submit)="onSubmit($event)" aria-label="Agregar nota">
-          <cc-field label="Nueva nota" inputId="note-content" [required]="true" [error]="error()" [hint]="'Las notas no se editan ni se borran; una corrección se registra como nota nueva.'">
+        <form
+          class="register cc-stack"
+          [class.cc-card]="showTitle()"
+          novalidate
+          (submit)="onSubmit($event)"
+          aria-label="Agregar nota"
+        >
+          <cc-field label="Nueva nota" inputId="note-content" [required]="true" [error]="error()" [hint]="'Append-only: la corrección es una nota nueva.'">
             <textarea
               id="note-content"
               class="cc-input"
@@ -43,14 +51,15 @@ function saveErrorMessage(error: unknown): string {
           @if (formError()) {
             <p class="cc-alert cc-alert--error" role="alert" data-testid="note-error">{{ formError() }}</p>
           }
-          <div class="actions cc-cluster">
+          <div class="cc-actions">
             <button class="cc-btn cc-btn--primary cc-hit" type="submit" [disabled]="saving()">
-              {{ saving() ? 'Guardando…' : 'Agregar nota' }}
+              <cc-icon name="plus" />
+              {{ saving() ? 'Guardando…' : 'Agregar' }}
             </button>
           </div>
         </form>
       } @else if (closed()) {
-        <p class="cc-muted">El episodio está cerrado: no se agregan nuevas notas.</p>
+        <p class="cc-muted">Episodio cerrado: sin nuevas notas.</p>
       }
 
       @if (notes.isLoading()) {
@@ -84,6 +93,7 @@ export class NotesSection {
 
   readonly episodeId = input.required<number>();
   readonly closed = input(false);
+  readonly showTitle = input(true);
 
   protected readonly dateTime = formatDateTime;
   protected readonly canWrite = computed(() => this.session.can({ permissions: ['notes:write'] }));

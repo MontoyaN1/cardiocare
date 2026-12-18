@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { form, FormField, required, submit, validate } from '@angular/forms/signals';
-import { Field, toDateTimeLocalValue } from '@cardiocare/shared';
+import { Field, Icon, toDateTimeLocalValue } from '@cardiocare/shared';
 import { ClinicalApi } from '../data/clinical.api';
 
 function saveErrorMessage(error: unknown): string {
@@ -18,12 +18,11 @@ function saveErrorMessage(error: unknown): string {
 /** Formulario en línea para abrir un episodio postoperatorio de un paciente. */
 @Component({
   selector: 'cc-episode-form',
-  imports: [FormField, Field],
+  imports: [FormField, Field, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './episode-form.css',
   template: `
-    <form class="cc-card cc-stack" novalidate (submit)="onSubmit($event)">
-      <h3 class="cc-title">Nuevo episodio</h3>
+    <form class="cc-stack" novalidate data-testid="episode-form" (submit)="onSubmit($event)">
       <cc-field label="Fecha y hora de ingreso" inputId="ef-admission" [required]="true" [error]="admissionError()">
         <input
           id="ef-admission"
@@ -38,11 +37,11 @@ function saveErrorMessage(error: unknown): string {
         <p class="cc-alert cc-alert--error" role="alert" data-testid="episode-error">{{ formError() }}</p>
       }
 
-      <div class="actions cc-cluster">
+      <div class="cc-actions">
         <button class="cc-btn cc-btn--primary cc-hit" type="submit" [disabled]="saving()">
-          {{ saving() ? 'Guardando…' : 'Crear episodio' }}
+          <cc-icon name="plus" />
+          {{ saving() ? 'Guardando…' : 'Crear' }}
         </button>
-        <button class="cc-btn cc-hit" type="button" (click)="cancelled.emit()">Cancelar</button>
       </div>
     </form>
   `,

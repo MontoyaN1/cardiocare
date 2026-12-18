@@ -1,6 +1,15 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-export type BadgeTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
+export type BadgeTone =
+  | 'neutral'
+  | 'success'
+  | 'warning'
+  | 'danger'
+  | 'info'
+  | 'admin'
+  | 'jefe'
+  | 'enfermero'
+  | 'medico';
 
 /** Etiqueta de estado. El color nunca es el único canal: siempre lleva texto. */
 @Component({

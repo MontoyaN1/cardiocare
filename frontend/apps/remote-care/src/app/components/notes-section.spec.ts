@@ -28,9 +28,9 @@ describe('NotesSection (append-only)', () => {
     expect(texts).toEqual(['Nota ficticia 3', 'Nota ficticia 2', 'Nota ficticia 1']);
   });
 
-  it('no ofrece editar ni borrar: el único botón es "Agregar nota"', async () => {
+  it('no ofrece editar ni borrar: el único botón es "Agregar"', async () => {
     const { el } = await loaded();
-    expect(Array.from(el.querySelectorAll('button')).map((b) => b.textContent?.trim())).toEqual(['Agregar nota']);
+    expect(Array.from(el.querySelectorAll('button')).map((b) => b.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Agregar']);
     expect(el.querySelectorAll('li button, li a').length).toBe(0);
   });
 

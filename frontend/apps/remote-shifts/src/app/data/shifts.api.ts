@@ -4,11 +4,16 @@ import { API_BASE_URL, Handover, HandoverNuevo, Turno, TurnoNuevo } from '@cardi
 import { Observable } from 'rxjs';
 
 export const SHIFTS_URL = `${API_BASE_URL}/shifts`;
+export const SHIFT_STAFF_URL = `${API_BASE_URL}/shift-staff`;
 export const HANDOVERS_URL = `${API_BASE_URL}/shift-handovers`;
 export const EPISODES_URL = `${API_BASE_URL}/care-episodes`;
 export const TASKS_URL = `${API_BASE_URL}/tasks`;
 
-export const PAGE_SIZE = 10;
+export const PAGE_SIZE = 30;
+export const PAGE_SIZE_STEP = 30;
+export const PAGE_SIZE_MAX = 100;
+/** Tope del contrato (`size` máximo 100) para listar turnos sin paginado en la tabla. */
+export const SHIFT_LIST_SIZE = 100;
 
 /** Las 4 secciones SBAR, en orden, con la ayuda que ve quien entrega el turno. */
 export const SBAR_SECTIONS = [
@@ -34,8 +39,20 @@ export class ShiftsApi {
     return this.http.post<Turno>(SHIFTS_URL, body);
   }
 
+  updateShift(id: number, body: TurnoNuevo): Observable<Turno> {
+    return this.http.patch<Turno>(`${SHIFTS_URL}/${id}`, body);
+  }
+
+  deleteShift(id: number): Observable<void> {
+    return this.http.delete<void>(`${SHIFTS_URL}/${id}`);
+  }
+
   assign(shiftId: number, userId: number): Observable<Turno> {
     return this.http.post<Turno>(`${SHIFTS_URL}/${shiftId}/assignments`, { userId });
+  }
+
+  unassign(shiftId: number, userId: number): Observable<Turno> {
+    return this.http.delete<Turno>(`${SHIFTS_URL}/${shiftId}/assignments/${userId}`);
   }
 
   createHandover(body: HandoverNuevo): Observable<Handover> {
