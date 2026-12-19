@@ -1,0 +1,40 @@
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+.head {
+  justify-content: space-between;
+}
+
+.meta {
+  font-size: var(--cc-fs-small);
+}
+
+.items {
+  display: grid;
+  gap: var(--cc-space-fluid-s);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  gap: var(--cc-space-1);
+}
+
+.text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.source {
+  font-size: var(--cc-fs-small);
+}
+
+@container (max-width: 24rem) {
+  .actions > * {
+    flex: 1 1 100%;
+  }
+}

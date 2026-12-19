@@ -26,3 +26,5 @@ description: "Trabajar en el monolito modular Spring Boot 4 de CardioCare: agreg
 - Si el módulo aparece en el flujo demo §14: mantenlo alineado con el guion; funcionalidades fuera del guion van a "posterior".
 
 Anti-sobreingeniería: sin microservicios, sin abstracciones adelantadas, sin "para después". El MVP del anexo §20 define cuán profundo va cada módulo.
+
+Lectura mínima: contrato del endpoint + paquete `com.cardiocare.<dominio>` + migración tocada. No abrir remotes Angular. Protocolo: `cardiocare-contexto`.

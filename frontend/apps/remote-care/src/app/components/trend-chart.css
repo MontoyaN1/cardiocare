@@ -1,0 +1,36 @@
+:host {
+  display: block;
+}
+
+.chart {
+  display: grid;
+  gap: var(--cc-space-2);
+  margin: 0;
+}
+
+svg {
+  inline-size: 100%;
+  block-size: auto;
+  max-inline-size: 40rem;
+  background: var(--cc-color-surface-alt);
+  border: var(--cc-border-width) solid var(--cc-color-border);
+  border-radius: var(--cc-radius);
+}
+
+.axis {
+  stroke: var(--cc-color-border);
+  stroke-width: 0.1rem;
+}
+
+.line {
+  fill: none;
+  stroke: var(--cc-color-info);
+  stroke-width: 0.15rem;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.dot {
+  fill: var(--cc-color-info);
+}

@@ -1,0 +1,14 @@
+:host {
+  display: block;
+  text-align: center;
+}
+
+.state {
+  margin: 0;
+  padding: var(--cc-space-fluid-s) 0;
+}
+
+.cc-alert.state {
+  justify-content: center;
+  padding: var(--cc-space-3) var(--cc-space-fluid-m);
+}

@@ -34,3 +34,5 @@ description: "Desarrollar o revisar el servicio CardioCare AI (FastAPI) y su pro
 - [ ] Cada dato de la salida tiene fuente verificable; cero contenido no trazable a la entrada.
 - [ ] Marcado de borrador + acción de revisión humana en la UI que lo consume.
 - [ ] Caída del servicio no rompe el resto (verificado en ejecución).
+
+Lectura mínima: `ai/` + proxy/timeout en backend + contrato de contexto. No abrir seeds completos ni remotes ajenos. Protocolo: `cardiocare-contexto`.

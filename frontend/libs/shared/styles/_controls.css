@@ -1,0 +1,241 @@
+/*
+ * Controles base (botón, campo, alerta). Fluidos: rem/clamp y --cc-touch-min.
+ * Sin breakpoints de viewport; modos de layout van en @container.
+ */
+.cc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cc-space-2);
+  min-height: var(--cc-touch-min);
+  padding: var(--cc-space-2) var(--cc-space-fluid-m);
+  border: var(--cc-border-width) solid var(--cc-color-border);
+  border-radius: var(--cc-radius);
+  background: var(--cc-color-surface);
+  color: var(--cc-color-text);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: var(--cc-shadow);
+  transition:
+    background var(--cc-transition),
+    border-color var(--cc-transition),
+    color var(--cc-transition),
+    box-shadow var(--cc-transition),
+    transform var(--cc-transition),
+    filter var(--cc-transition);
+}
+
+.cc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cc-space-fluid-s);
+}
+
+.cc-btn:hover:not(:disabled) {
+  background: var(--cc-color-surface-alt);
+  border-color: var(--cc-color-border-strong);
+  box-shadow: var(--cc-shadow-md);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cc-btn:hover:not(:disabled) {
+    transform: translateY(-0.0625rem);
+  }
+}
+
+.cc-btn:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: var(--cc-shadow);
+}
+
+.cc-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  box-shadow: none;
+}
+
+.cc-btn--primary {
+  background: var(--cc-color-accent);
+  border-color: var(--cc-color-accent);
+  color: var(--cc-color-accent-contrast);
+}
+
+.cc-btn--primary:hover:not(:disabled) {
+  background: var(--cc-color-accent-hover);
+  border-color: var(--cc-color-accent-hover);
+  filter: none;
+}
+
+.cc-btn--secondary {
+  background: var(--cc-color-accent-soft);
+  border-color: transparent;
+  color: var(--cc-color-accent);
+  box-shadow: none;
+}
+
+.cc-btn--secondary:hover:not(:disabled) {
+  background: var(--cc-color-accent-soft);
+  filter: brightness(0.96);
+  border-color: transparent;
+}
+
+.cc-btn--ghost {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--cc-color-text);
+}
+
+.cc-btn--ghost:hover:not(:disabled) {
+  background: var(--cc-color-surface-alt);
+  box-shadow: none;
+  transform: none;
+}
+
+/* Línea inferior que crece del centro a los lados: distingue el control de un texto. */
+.cc-attention {
+  position: relative;
+}
+
+.cc-attention::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 100%;
+  height: var(--cc-border-width);
+  background: var(--cc-color-accent);
+  transform: translateX(-50%) scaleX(0);
+  transform-origin: center;
+  pointer-events: none;
+  animation: cc-attention-line 3.6s ease-in-out infinite;
+}
+
+@keyframes cc-attention-line {
+  0%,
+  14% {
+    transform: translateX(-50%) scaleX(0);
+    opacity: 0;
+  }
+  22% {
+    opacity: 1;
+  }
+  46% {
+    transform: translateX(-50%) scaleX(1);
+    opacity: 1;
+  }
+  62% {
+    transform: translateX(-50%) scaleX(1);
+    opacity: 1;
+  }
+  78%,
+  100% {
+    transform: translateX(-50%) scaleX(0);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-attention::after {
+    animation: none;
+    transform: translateX(-50%) scaleX(1);
+    opacity: 0.75;
+  }
+}
+
+.cc-btn--danger {
+  background: var(--cc-color-danger);
+  border-color: var(--cc-color-danger);
+  color: var(--cc-color-accent-contrast);
+}
+
+.cc-btn--danger:hover:not(:disabled) {
+  background: var(--cc-color-danger-hover);
+  border-color: var(--cc-color-danger-hover);
+}
+
+.cc-btn--icon {
+  padding-inline: var(--cc-space-3);
+}
+
+.cc-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-1);
+}
+
+.cc-label {
+  font-size: var(--cc-fs-small);
+  font-weight: 600;
+  color: var(--cc-color-text);
+}
+
+.cc-input {
+  width: 100%;
+  min-height: var(--cc-touch-min);
+  padding: var(--cc-space-2) var(--cc-space-3);
+  border: var(--cc-border-width) solid var(--cc-color-border);
+  border-radius: var(--cc-radius);
+  background: var(--cc-color-surface);
+  color: var(--cc-color-text);
+  font: inherit;
+  transition:
+    border-color var(--cc-transition),
+    box-shadow var(--cc-transition);
+}
+
+.cc-input:hover:not(:disabled):not(:focus) {
+  border-color: var(--cc-color-border-strong);
+}
+
+.cc-input:focus {
+  border-color: var(--cc-color-focus);
+  box-shadow: 0 0 0 0.1875rem color-mix(in srgb, var(--cc-color-focus) 28%, transparent);
+  outline: none;
+}
+
+.cc-input[aria-invalid='true'] {
+  border-color: var(--cc-color-danger);
+}
+
+.cc-error {
+  margin: 0;
+  font-size: var(--cc-fs-small);
+  color: var(--cc-color-danger);
+}
+
+.cc-alert {
+  padding: var(--cc-space-3) var(--cc-space-fluid-m);
+  border: var(--cc-border-width) solid var(--cc-color-info);
+  border-radius: var(--cc-radius);
+  background: var(--cc-color-info-soft);
+  color: var(--cc-color-text);
+}
+
+.cc-alert--warning {
+  border-color: var(--cc-color-warning);
+  background: var(--cc-color-warning-soft);
+}
+
+.cc-alert--error,
+.cc-alert--danger {
+  border-color: var(--cc-color-danger);
+  background: var(--cc-color-danger-soft);
+}
+
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 0.1875rem solid var(--cc-color-focus);
+  outline-offset: 0.125rem;
+}
+
+.cc-btn:focus-visible,
+.cc-input:focus-visible {
+  outline: 0.1875rem solid var(--cc-color-focus);
+  outline-offset: 0.125rem;
+}

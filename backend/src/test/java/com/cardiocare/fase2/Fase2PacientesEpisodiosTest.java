@@ -1,5 +1,6 @@
 package com.cardiocare.fase2;
 
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -10,6 +11,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -30,6 +32,9 @@ class Fase2PacientesEpisodiosTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    EntityManager em;
 
     private String token() throws Exception {
         String body = """
@@ -125,6 +130,18 @@ class Fase2PacientesEpisodiosTest {
     }
 
     @Test
+    void detalleEpisodio_200_yInexistente404() throws Exception {
+        mvc.perform(get("/care-episodes/1").header("Authorization", bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.patientId").value(1))
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        mvc.perform(get("/care-episodes/999999").header("Authorization", bearer()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void crearEpisodio_201_yPacienteInexistente404() throws Exception {
         mvc.perform(post("/care-episodes").header("Authorization", bearer())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -155,5 +172,37 @@ class Fase2PacientesEpisodiosTest {
         Integer registros = jdbc.queryForObject(
                 "SELECT count(*) FROM audit_logs WHERE action = 'PATIENT_CREATED'", Integer.class);
         assertThat(registros).isGreaterThanOrEqualTo(1);
+    }
+
+    @Test
+    void eliminarEpisodioActivo_204_yCerrado409() throws Exception {
+        String created = mvc.perform(post("/care-episodes").header("Authorization", bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"patientId":1,"admissionDate":"2026-12-07T10:00:00Z"}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long id = Long.parseLong(created.replaceAll(".*\"id\":(\\d+).*", "$1"));
+
+        mvc.perform(delete("/care-episodes/" + id).header("Authorization", bearer()))
+                .andExpect(status().isNoContent());
+        em.flush();
+
+        Integer remaining = jdbc.queryForObject(
+                "SELECT count(*) FROM care_episodes WHERE id = ?", Integer.class, id);
+        assertThat(remaining).isZero();
+
+        Integer audit = jdbc.queryForObject(
+                "SELECT count(*) FROM audit_logs WHERE action = 'EPISODE_DELETED' AND entity_id = ?",
+                Integer.class, id);
+        assertThat(audit).isGreaterThanOrEqualTo(1);
+
+        // Episodio CLOSED del seed (paciente 2 tiene al menos uno cerrado en V2)
+        Long closedId = jdbc.queryForObject(
+                "SELECT id FROM care_episodes WHERE status = 'CLOSED' ORDER BY id LIMIT 1", Long.class);
+        assertThat(closedId).isNotNull();
+        mvc.perform(delete("/care-episodes/" + closedId).header("Authorization", bearer()))
+                .andExpect(status().isConflict());
     }
 }

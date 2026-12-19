@@ -1,0 +1,9 @@
+:host {
+  display: block;
+}
+
+.active {
+  border-color: var(--cc-color-accent);
+  color: var(--cc-color-accent);
+  font-weight: 700;
+}

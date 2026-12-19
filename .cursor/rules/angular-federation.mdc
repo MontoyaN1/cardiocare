@@ -13,4 +13,5 @@ globs: ["frontend/**"]
 - Los datos llegan del contrato: consume tipos/servicios generados o derivados de `contracts/openapi.yaml`; mientras el endpoint no exista, usa fixtures con la misma forma. Nunca inventes endpoints ni campos fuera del contrato.
 - La UI oculta opciones por rol y permiso, pero la seguridad real vive en el backend: nunca filtres datos solo en el frontend.
 - Estados obligatorios en toda vista: carga, error, vacío. Sin datos clínicos en `console.log`.
+- Tokens/CSS/responsive: rule `frontend-ui` y skill `cardiocare-ui` (tokens en shared, CSS por componente, fluido + container queries).
 - Puertos fijos de desarrollo documentados en el README; las URLs de los remotes se configuran por entorno (necesario para el Ingress de la fase Kubernetes).

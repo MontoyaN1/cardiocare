@@ -1,0 +1,9 @@
+node_modules
+dist
+.angular
+.git
+test-results
+playwright-report
+e2e
+playwright.config.ts
+*.md

@@ -1,0 +1,14 @@
+---
+description: Tokens, CSS modular y responsive fluido (clamp + container queries) para Shell/Remotes.
+alwaysApply: false
+globs: ["frontend/**/*.css", "frontend/**/*.scss", "frontend/**/*.ts", "frontend/**/*.html"]
+---
+# Frontend UI — CSS modular y responsive fluido
+
+- Tokens solo en `frontend/libs/shared/styles/_tokens.css` (`--cc-*`). Remotes consumen; no redefinen paleta/tipo.
+- Estilos por componente (`styleUrl` + `:host`). Selectores globales solo en bootstrap del shell. Prohibido `::ng-deep`.
+- Responsive **fluido primero**: tipografía/espacio con `clamp`; cambios de modo (tabla↔cards, 1↔N cols, CTAs full-width) con **`@container`**, no con “es móvil/tablet/PC”.
+- Viewport `@media` casi solo en chrome del shell (nav) y en `pointer` / `prefers-*`. Remotes evitan breakpoints de dispositivo.
+- Todo UI visible compone primitives de `shared` (`_responsive.css`): contenedores (`.cc-stack` / `.cc-grid-auto`), texto (`.cc-prose` / `--cc-fs-*`), imágenes (`.cc-media`), hits (`--cc-touch-min`).
+- Sin scroll horizontal indeseado; sin px mágicos de layout/tipo; estados carga/error/vacío con el mismo sistema.
+- Detalle: skill `cardiocare-ui` + `responsive.md`. Federation: skill `cardiocare-federation`.

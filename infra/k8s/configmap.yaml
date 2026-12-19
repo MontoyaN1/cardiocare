@@ -1,0 +1,9 @@
+# Configuración no secreta. PUBLIC_BASE_URL es la URL absoluta que ve el navegador (federation).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cardiocare-config
+  namespace: cardiocare
+data:
+  # kind mapea el Ingress a localhost:80 → el navegador y Playwright usan http://localhost
+  PUBLIC_BASE_URL: http://localhost

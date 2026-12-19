@@ -5,7 +5,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -37,5 +39,21 @@ public class VitalController {
     VitalDetail create(@RequestBody @jakarta.validation.Valid VitalCreateRequest request,
             Authentication authentication) {
         return vitalService.create(request, authentication.getName());
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('vitals:write')")
+    VitalDetail correct(@PathVariable Long id,
+            @RequestBody @jakarta.validation.Valid VitalCorrectionRequest request,
+            Authentication authentication) {
+        return vitalService.correct(id, request, authentication.getName());
+    }
+
+    @PostMapping("/{id}/annul")
+    @PreAuthorize("hasAuthority('vitals:write')")
+    VitalDetail annul(@PathVariable Long id,
+            @RequestBody @jakarta.validation.Valid AnnulRequest request,
+            Authentication authentication) {
+        return vitalService.annul(id, request, authentication.getName());
     }
 }

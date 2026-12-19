@@ -1,0 +1,6 @@
+{
+  "remote-clinical": "http://localhost:4201/remoteEntry.json",
+  "remote-care": "http://localhost:4202/remoteEntry.json",
+  "remote-shifts": "http://localhost:4203/remoteEntry.json",
+  "remote-admin": "http://localhost:4204/remoteEntry.json"
+}

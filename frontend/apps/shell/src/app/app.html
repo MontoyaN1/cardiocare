@@ -1,0 +1,70 @@
+<div class="frame" [class.cc-surface-wash]="session.isAuthenticated()" [class.frame--login]="!session.isAuthenticated()">
+  @if (showTopbar()) {
+    <header class="topbar">
+      <a class="cc-brand-mark" routerLink="/" [attr.aria-label]="brandLabel() + ' — ir a inicio'">
+        <img class="cc-brand-mark__logo" src="/imagenes/logos/logo.png" alt="" />
+        <span>{{ brandLabel() }}</span>
+      </a>
+      @if (session.user(); as user) {
+        <div class="session cc-cluster">
+          <span class="session__chip">
+            <cc-icon name="user" />
+            <span class="session__name" data-testid="session-name">{{ user.fullName || user.username }}</span>
+          </span>
+          <button class="cc-btn cc-btn--ghost cc-hit cc-attention" type="button" (click)="logout()">
+            <cc-icon name="logout" />
+            Salir
+          </button>
+        </div>
+      }
+    </header>
+  } @else if (!session.isAuthenticated()) {
+    <div class="auth-brand">
+      <span class="cc-brand-mark" aria-label="CardioCare">
+        <img class="cc-brand-mark__logo" src="/imagenes/logos/logo.png" alt="" />
+        <span>CardioCare</span>
+      </span>
+    </div>
+  }
+
+  @for (toast of toastQueue(); track toast.id) {
+    <div
+      class="toast"
+      [class.toast--info]="toast.kind === 'info'"
+      [class.toast--warning]="toast.kind === 'warning'"
+      [class.toast--error]="toast.kind === 'error'"
+      role="status"
+      aria-live="polite"
+      data-testid="notice"
+      [style.--toast-ms]="notices.durationMs + 'ms'"
+    >
+      <div class="toast__body">
+        <span class="toast__msg">
+          <cc-icon [name]="toastIcon(toast.kind)" />
+          {{ toast.message }}
+        </span>
+        <button
+          class="toast__close cc-btn cc-btn--ghost"
+          type="button"
+          aria-label="Cerrar aviso"
+          (click)="notices.dismiss()"
+        >
+          <cc-icon name="x" />
+        </button>
+      </div>
+      <span class="toast__timer" aria-hidden="true"></span>
+    </div>
+  }
+
+  <div class="body" [class.body--solo]="!session.isAuthenticated()">
+    <main class="content" [class.content--docs]="atDocs()">
+      @if (showHomeNav()) {
+        <a class="home-nav cc-btn cc-btn--ghost cc-hit cc-attention" routerLink="/" data-testid="home-nav">
+          <cc-icon name="home" />
+          Inicio
+        </a>
+      }
+      <router-outlet />
+    </main>
+  </div>
+</div>

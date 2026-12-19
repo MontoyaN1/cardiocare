@@ -1,0 +1,30 @@
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+.home {
+  max-width: var(--cc-content-max);
+  margin-inline: auto;
+}
+
+.modules {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.docs-tile {
+  max-width: var(--cc-content-max);
+}
+
+.tile__go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cc-space-2);
+  margin-block-start: auto;
+  font-size: var(--cc-fs-small);
+  font-weight: 700;
+  color: var(--cc-color-accent);
+}

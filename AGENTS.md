@@ -18,7 +18,7 @@ El plan por fases y los carriles de trabajo están en `PLAN_MAESTRO.md`. Léelo 
 ## Convenciones de código
 
 - **Backend:** paquetes `com.cardiocare.<módulo>` con capas controller / service / repository / entity / dto. DTOs en la frontera HTTP; nunca exponer entidades JPA. Migraciones Flyway incrementales; prohibido editar una migración ya aplicada. Registros clínicos confirmados conservan trazabilidad (usuario, fecha); las correcciones se auditan, sin borrados silenciosos.
-- **Frontend:** componentes standalone, OnPush + signals. Formularios con Signal Forms. Un remote por dominio (clinical / care / shifts / admin); un remote no importa código de otro: lo compartido vive en `shared` del shell o en contratos explícitos de eventos.
+- **Frontend:** componentes standalone, OnPush + signals. Formularios con Signal Forms. Un remote por dominio (clinical / care / shifts / admin); un remote no importa código de otro: lo compartido vive en `shared` del shell o en contratos explícitos de eventos. Tokens CSS (`--cc-*`) solo en `frontend/libs/shared`; estilos por componente; responsive **fluido** (`clamp` + container queries) aplicable a contenedores, texto e imágenes — no plantillas fijas móvil/tablet/desktop (detalle en skill `cardiocare-ui`). El agente aplica contexto mínimo (skill `cardiocare-contexto`): leer/enviar/preguntar solo lo necesario.
 - **IA:** el generador determinista solo reformatea lo recibido; prohibido completar huecos con contenido generado.
 - **Cierre de módulo:** cada módulo deja su test mínimo (regla de negocio o flujo feliz) antes de darse por terminado.
 

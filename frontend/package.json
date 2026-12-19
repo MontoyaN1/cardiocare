@@ -1,0 +1,50 @@
+{
+  "name": "frontend",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test",
+    "start:all": "node tools/dev-all.mjs",
+    "lint:ui": "node tools/lint-ui.mjs",
+    "gate:b0": "node tools/gate-b0.mjs",
+    "gate:b1": "node tools/gate-b1.mjs",
+    "gate:b2": "node tools/gate-b2.mjs",
+    "gate:b3": "node tools/gate-b3.mjs",
+    "gate:b4": "node tools/gate-b4.mjs",
+    "gate:b5": "node tools/gate-b5.mjs",
+    "e2e": "playwright test",
+    "gate:b6": "node tools/gate-b6.mjs",
+    "gate:b7": "node tools/gate-b7.mjs",
+    "gate:b8": "node tools/gate-b8.mjs",
+    "k8s:up": "node tools/k8s-up.mjs",
+    "k8s:down": "node tools/k8s-down.mjs"
+  },
+  "private": true,
+  "packageManager": "npm@11.9.0",
+  "dependencies": {
+    "@angular-architects/native-federation": "^22.3.1",
+    "@angular/common": "^22.3.0",
+    "@angular/compiler": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/forms": "^22.3.0",
+    "@angular/platform-browser": "^22.3.0",
+    "@angular/router": "^22.3.0",
+    "es-module-shims": "^2.8.0",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.1",
+    "@angular/cli": "^22.3.1",
+    "@angular/compiler-cli": "^22.3.0",
+    "@playwright/test": "^1.66.0",
+    "@softarc/native-federation-orchestrator": "^4.11.0",
+    "jsdom": "^31.0.0",
+    "prettier": "^3.8.1",
+    "typescript": "~6.0.2",
+    "vitest": "^5.0.0"
+  }
+}

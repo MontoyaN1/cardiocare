@@ -1,0 +1,64 @@
+# Frontend (shell + 4 remotes, Native Federation) detrás de nginx.
+# PUBLIC_BASE_URL: URL absoluta con la que el navegador alcanza el Ingress (federation.manifest.json).
+# BACKEND_URL: Service interno del backend. DNS_RESOLVER: CoreDNS del clúster (proxy_pass con variable).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: cardiocare
+  labels:
+    app: frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: cardiocare-frontend:local
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 80
+              name: http
+          env:
+            # FQDN del Service: con proxy_pass variable, nginx+CoreDNS falla resolviendo el nombre corto "backend".
+            - name: BACKEND_URL
+              value: http://backend.cardiocare.svc.cluster.local:8080
+            # IP de CoreDNS (ClusterIP por defecto en kind/kubeadm). nginx exige IP en `resolver`.
+            - name: DNS_RESOLVER
+              value: "10.96.0.10"
+            - name: PUBLIC_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: cardiocare-config
+                  key: PUBLIC_BASE_URL
+          readinessProbe:
+            httpGet:
+              path: /federation.manifest.json
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /federation.manifest.json
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: cardiocare
+spec:
+  selector:
+    app: frontend
+  ports:
+    - port: 80
+      targetPort: http
+      name: http

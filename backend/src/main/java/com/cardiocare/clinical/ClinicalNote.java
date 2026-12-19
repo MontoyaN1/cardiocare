@@ -33,7 +33,58 @@ public class ClinicalNote {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
+    @Column(name = "corrected_at")
+    private Instant correctedAt;
+
+    @Column(name = "corrected_by")
+    private Long correctedBy;
+
+    @Column(name = "correction_reason")
+    private String correctionReason;
+
+    @Column(name = "annulled_at")
+    private Instant annulledAt;
+
+    @Column(name = "annulled_by")
+    private Long annulledBy;
+
+    @Column(name = "annul_reason")
+    private String annulReason;
+
     protected ClinicalNote() {
+    }
+
+    public void correct(String content, Long userId, String reason, Instant at) {
+        this.content = content;
+        this.correctedBy = userId;
+        this.correctionReason = reason;
+        this.correctedAt = at;
+    }
+
+    public void annul(Long userId, String reason, Instant at) {
+        this.annulledBy = userId;
+        this.annulReason = reason;
+        this.annulledAt = at;
+    }
+
+    public boolean isAnnulled() {
+        return annulledAt != null;
+    }
+
+    public Instant getCorrectedAt() {
+        return correctedAt;
+    }
+
+    public String getCorrectionReason() {
+        return correctionReason;
+    }
+
+    public Instant getAnnulledAt() {
+        return annulledAt;
+    }
+
+    public String getAnnulReason() {
+        return annulReason;
     }
 
     public ClinicalNote(CareEpisode episode, Long professionalId, String content) {

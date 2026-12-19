@@ -8,9 +8,12 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en .env}
       POSTGRES_DB: ${POSTGRES_DB:-cardiocare}
     ports:
-      - "5432:5432"
+      # Si el host ya tiene Postgres en 5432, exporta POSTGRES_PORT=5433 (u otro libre).
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - cardiocare_pgdata:/var/lib/postgresql/data
+      # PostgreSQL 18+: un único montaje en /var/lib/postgresql (la imagen guarda los datos en un subdirectorio versionado).
+      # Montar /var/lib/postgresql/data hace que el contenedor aborte al arrancar con volumen nuevo.
+      - cardiocare_pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cardiocare} -d ${POSTGRES_DB:-cardiocare}"]
       interval: 5s
@@ -53,6 +56,20 @@ services:
       timeout: 5s
       retries: 12
       start_period: 40s
+
+  # Frontend (shell + 4 remotes con Native Federation) servido por nginx en un único origen:
+  # "/" shell · "/remotes/<dominio>/" remotes · "/api/" proxy al backend. Abrir http://localhost:4200
+  frontend:
+    build: ./frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      BACKEND_URL: http://backend:8080
+      # URL pública con la que el navegador alcanza los remotes (el manifest de federation se genera con ella)
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:4200}
+    ports:
+      - "4200:80"
 
 volumes:
   cardiocare_pgdata:

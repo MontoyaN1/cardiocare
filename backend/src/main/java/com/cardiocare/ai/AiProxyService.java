@@ -34,6 +34,7 @@ public class AiProxyService {
     private final HandoverRepository handovers;
     private final UserRepository users;
     private final com.cardiocare.ai.AiRequestRepository aiRequests;
+    private final AiDraftReviewRepository draftReviews;
     private final RestClient rest;
 
     AiProxyService(CareEpisodeRepository episodes, PatientRepository patients,
@@ -41,6 +42,7 @@ public class AiProxyService {
             com.cardiocare.clinical.NoteRepository notes,
             TaskRepository tasks, HandoverRepository handovers,
             UserRepository users, AiRequestRepository aiRequests,
+            AiDraftReviewRepository draftReviews,
             @Value("${ai.service.base-url:http://localhost:8000}") String baseUrl,
             @Value("${ai.service.timeout-ms:5000}") long timeoutMs) {
         this.episodes = episodes;
@@ -51,6 +53,7 @@ public class AiProxyService {
         this.handovers = handovers;
         this.users = users;
         this.aiRequests = aiRequests;
+        this.draftReviews = draftReviews;
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofMillis(timeoutMs));
         factory.setReadTimeout(Duration.ofMillis(timeoutMs));
@@ -86,19 +89,39 @@ public class AiProxyService {
         return response;
     }
 
+    /**
+     * Registra la decisión humana sobre el borrador. No crea notas clínicas (regla dura 6).
+     */
+    @Transactional
+    AiRevisionDetalle review(Long episodeId, AiRevisionRequest request, String username) {
+        if (!episodes.existsById(episodeId)) {
+            throw new NotFoundException("episodio no encontrado: " + episodeId);
+        }
+        var user = users.findByUsername(username).orElseThrow();
+        AiDraftReview saved = draftReviews.save(new AiDraftReview(
+                episodeId, user.getId(), request.decision().name(), request.comment()));
+        return new AiRevisionDetalle(
+                saved.getId(),
+                saved.getEpisodeId(),
+                saved.getDecision(),
+                saved.getComment(),
+                username,
+                saved.getCreatedAt());
+    }
+
     private EpisodeContext buildContext(Long episodeId) {
         CareEpisode episode = episodes.findById(episodeId)
                 .orElseThrow(() -> new NotFoundException("episodio no encontrado: " + episodeId));
         Patient patient = patients.findById(episode.getPatient().getId()).orElseThrow();
 
         List<EpisodeContext.VitalBrief> vitalsBrief = reverse(
-                vitals.search(episodeId, PageRequest.of(0, 10, Sort.by("id").descending())).getContent())
+                vitals.searchValid(episodeId, PageRequest.of(0, 10, Sort.by("id").descending())).getContent())
                 .stream().map(v -> new EpisodeContext.VitalBrief(v.getId(), v.getRecordedAt().toString(),
                         v.getHeartRate(), v.getSystolicPressure(), v.getDiastolicPressure(),
                         v.getOxygenSaturation(), v.getTemperature()))
                 .toList();
         List<EpisodeContext.NoteBrief> notesBrief = reverse(
-                notes.search(episodeId, PageRequest.of(0, 10, Sort.by("id").descending())).getContent())
+                notes.searchValid(episodeId, PageRequest.of(0, 10, Sort.by("id").descending())).getContent())
                 .stream().map(n -> new EpisodeContext.NoteBrief(n.getId(), n.getCreatedAt().toString(), n.getContent()))
                 .toList();
         List<Task> allTasks = tasks.search(episodeId, null, false,
