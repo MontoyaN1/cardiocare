@@ -69,7 +69,12 @@
 }
 
 .history {
-  padding-block-start: var(--cc-space-2);
+  padding-block-start: var(--cc-space-fluid-m);
+  border-block-start: var(--cc-border-width) solid var(--cc-color-border);
+}
+
+.metric .cc-title {
+  margin: 0;
 }
 
 .check {
@@ -77,6 +82,61 @@
   align-items: center;
   gap: var(--cc-space-2);
   min-block-size: var(--cc-touch-min);
+}
+
+.guide-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--cc-space-fluid-m);
+}
+
+.row-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--cc-space-1);
+}
+
+.row-actions .danger {
+  color: var(--cc-color-danger);
+}
+
+.cc-table tr[data-annulled='true'] td:not([data-label='Estado'], [data-label='Acciones']) {
+  color: var(--cc-color-text-muted);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--cc-color-text-muted) 60%, transparent);
+}
+
+.note-cell {
+  max-inline-size: 28rem;
+}
+
+.cc-table td.note-cell {
+  text-align: start;
+}
+
+.note-preview {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.note-full {
+  padding: var(--cc-space-fluid-s);
+  border-radius: var(--cc-radius);
+  background: var(--cc-color-surface-alt);
+  line-height: 1.55;
+}
+
+.assignee {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--cc-space-1) var(--cc-space-2);
 }
 
 .overdue-cell {

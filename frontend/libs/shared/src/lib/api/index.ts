@@ -26,6 +26,7 @@ export type Alta = Schemas['AltaDetalle'];
 
 export type Tarea = Schemas['TareaDetalle'];
 export type TareaNueva = Schemas['TareaNueva'];
+export type TareaEdicion = Schemas['TareaEdicion'];
 export type EstadoTarea = Schemas['EstadoTarea'];
 export type CambioEstadoTarea = Schemas['CambioEstadoTarea'];
 export type PaginaTareas = Schemas['PaginaTareas'];
@@ -46,9 +47,12 @@ export type PaginaHandovers = Schemas['PaginaHandovers'];
 export type RegistroVital = Schemas['RegistroVitalDetalle'];
 export type RegistroVitalNuevo = Schemas['RegistroVitalNuevo'];
 export type PaginaRegistrosVitales = Schemas['PaginaRegistrosVitales'];
+export type RegistroVitalCorreccion = Schemas['RegistroVitalCorreccion'];
+export type Anulacion = Schemas['Anulacion'];
 
 export type Nota = Schemas['NotaDetalle'];
 export type NotaNueva = Schemas['NotaNueva'];
+export type NotaCorreccion = Schemas['NotaCorreccion'];
 export type PaginaNotas = Schemas['PaginaNotas'];
 
 export type AiBorrador = Schemas['AiBorrador'];

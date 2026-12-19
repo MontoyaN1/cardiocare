@@ -41,8 +41,18 @@
   display: grid;
   gap: var(--cc-space-fluid-m);
   margin: 0;
-  padding: var(--cc-space-3);
+  padding: 0;
   list-style: none;
+}
+
+.list-footer {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.list-meta {
+  margin: 0;
+  font-size: var(--cc-fs-small);
 }
 
 .cc-modal-backdrop {
@@ -53,7 +63,7 @@
   place-items: center;
   padding: var(--cc-space-fluid-m);
   background: color-mix(in srgb, var(--cc-color-text) 48%, transparent);
-  backdrop-filter: blur(2px);
+  backdrop-filter: blur(var(--cc-overlay-blur));
 }
 
 .cc-modal {
