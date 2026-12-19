@@ -2,13 +2,17 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
   AiBorrador,
+  Anulacion,
   API_BASE_URL,
   EstadoTarea,
   Nota,
+  NotaCorreccion,
   NotaNueva,
   RegistroVital,
+  RegistroVitalCorreccion,
   RegistroVitalNuevo,
   Tarea,
+  TareaEdicion,
   TareaNueva,
 } from '@cardiocare/shared';
 import { Observable } from 'rxjs';
@@ -83,5 +87,31 @@ export class CareApi {
 
   changeTaskStatus(id: number, status: EstadoTarea): Observable<Tarea> {
     return this.http.patch<Tarea>(`${TASKS_URL}/${id}/status`, { status });
+  }
+
+  editTask(id: number, body: TareaEdicion): Observable<Tarea> {
+    return this.http.put<Tarea>(`${TASKS_URL}/${id}`, body);
+  }
+
+  deleteTask(id: number): Observable<void> {
+    return this.http.delete<void>(`${TASKS_URL}/${id}`);
+  }
+
+  /** Corrección auditada: el servidor guarda la versión anterior. */
+  correctVital(id: number, body: RegistroVitalCorreccion): Observable<RegistroVital> {
+    return this.http.put<RegistroVital>(`${VITALS_URL}/${id}`, body);
+  }
+
+  /** Anulación con motivo: el registro se conserva marcado como anulado. */
+  annulVital(id: number, reason: string): Observable<RegistroVital> {
+    return this.http.post<RegistroVital>(`${VITALS_URL}/${id}/annul`, { reason } satisfies Anulacion);
+  }
+
+  correctNote(id: number, body: NotaCorreccion): Observable<Nota> {
+    return this.http.put<Nota>(`${NOTES_URL}/${id}`, body);
+  }
+
+  annulNote(id: number, reason: string): Observable<Nota> {
+    return this.http.post<Nota>(`${NOTES_URL}/${id}/annul`, { reason } satisfies Anulacion);
   }
 }

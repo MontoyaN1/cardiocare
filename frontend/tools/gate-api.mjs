@@ -208,7 +208,7 @@ export async function careApiChecks(token) {
     return res.status === 400 || `esperado 400, recibido ${res.status}`;
   });
 
-  await checkFn('G-care-notas-append-only', 'notas y vitales no se editan ni borran (PUT/PATCH/DELETE no exitosos, datos intactos)', async () => {
+  await checkFn('G-care-notas-append-only', 'notas y vitales nunca se borran y no se corrigen sin motivo (DELETE/PATCH/PUT sin motivo no exitosos, datos intactos)', async () => {
     const notesBefore = await (await get('/clinical-notes?size=100')).json();
     const vitalsBefore = await (await get('/vital-sign-records?size=100')).json();
     const id = notesBefore.content[0].id;

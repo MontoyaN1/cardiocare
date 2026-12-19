@@ -66,18 +66,39 @@ describe('HandoverForm (SBAR)', () => {
     http.expectNone(isMethod('POST', HANDOVERS));
   });
 
-  it('con episodes:read ofrece solo los episodios activos', async () => {
+  it('con episodes:read ofrece solo los activos por nombre y muestra la vista previa al elegir', async () => {
     const { harness, el, http } = await setup(['handovers:read', 'handovers:write', 'episodes:read']);
     (await nextMatch(harness, http, isGet('/api/care-episodes'))).flush(
       page([
-        { id: 4, patientId: 1, status: 'ACTIVE', admissionDate: '2026-12-08T10:00:00Z' },
-        { id: 3, patientId: 2, status: 'CLOSED', admissionDate: '2026-10-01T10:00:00Z' },
+        {
+          id: 4,
+          patientId: 1,
+          patientName: 'Ana Ficticia Ruiz',
+          patientDocument: 'CC 1000000009',
+          patientBirthDate: '1960-03-15',
+          patientSex: 'F',
+          status: 'ACTIVE',
+          admissionDate: '2026-12-08T10:00:00Z',
+        },
+        { id: 3, patientId: 2, patientName: 'Otro Paciente', status: 'CLOSED', admissionDate: '2026-10-01T10:00:00Z' },
       ]),
     );
     await settle(harness.fixture);
     const options = Array.from(el.querySelectorAll('select#ho-episode option')).map((o) => o.textContent?.trim());
     expect(options.length).toBe(2); // placeholder + 1 activo
-    expect(options[1]).toContain('Episodio #4');
+    expect(options[1]).toContain('Ana Ficticia Ruiz');
+    expect(el.querySelector('[data-testid="episode-preview"]')).toBeNull();
+
+    const select = el.querySelector('select#ho-episode') as HTMLSelectElement;
+    select.value = '4';
+    select.dispatchEvent(new Event('input'));
+    select.dispatchEvent(new Event('change'));
+    await settle(harness.fixture);
+    const preview = el.querySelector('[data-testid="episode-preview"]')?.textContent ?? '';
+    expect(preview).toContain('Ana Ficticia Ruiz');
+    expect(preview).toContain('CC 1000000009');
+    expect(preview).toContain('Femenino');
+    expect(preview).toContain('#4');
   });
 
   it('envía el cuerpo SBAR recortado, avisa y vuelve a la lista', async () => {

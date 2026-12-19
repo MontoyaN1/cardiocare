@@ -2,7 +2,7 @@ import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { FieldTree, form, FormField, maxLength, required, submit, validate } from '@angular/forms/signals';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Field, formatDateTime, Icon, NoticeService, PaginaEpisodios, SessionStore } from '@cardiocare/shared';
+import { Field, formatDate, formatDateTime, Icon, NoticeService, PaginaEpisodios, SessionStore } from '@cardiocare/shared';
 import { EPISODES_URL, SBAR_SECTIONS, SbarKey, ShiftsApi } from '../data/shifts.api';
 
 export const SBAR_MAX_LENGTH = 4000;
@@ -36,10 +36,42 @@ function saveErrorMessage(error: unknown): string {
           <select id="ho-episode" class="cc-input" [formField]="f.episodeId" [attr.aria-invalid]="!!error(f.episodeId)">
             <option value="">Selecciona un episodio</option>
             @for (e of activeEpisodes(); track e.id) {
-              <option [value]="'' + e.id">Episodio #{{ e.id }} · ingreso {{ dateTime(e.admissionDate) }}</option>
+              <option [value]="'' + e.id">{{ e.patientName || 'Paciente sin nombre' }} · ingreso {{ dateTime(e.admissionDate) }}</option>
             }
           </select>
         </cc-field>
+
+        @if (selectedEpisode(); as e) {
+          <section class="preview" aria-labelledby="ho-preview-title" data-testid="episode-preview">
+            <h3 class="preview__title" id="ho-preview-title">Confirma que es el paciente correcto</h3>
+            <dl class="preview__grid">
+              <div>
+                <dt>Paciente</dt>
+                <dd>{{ e.patientName || 'Sin información disponible' }}</dd>
+              </div>
+              <div>
+                <dt>Documento</dt>
+                <dd>{{ e.patientDocument || 'Sin información disponible' }}</dd>
+              </div>
+              <div>
+                <dt>Nacimiento</dt>
+                <dd>{{ e.patientBirthDate ? date(e.patientBirthDate) : 'Sin información disponible' }}</dd>
+              </div>
+              <div>
+                <dt>Sexo</dt>
+                <dd>{{ sexLabel(e.patientSex) }}</dd>
+              </div>
+              <div>
+                <dt>Episodio</dt>
+                <dd>#{{ e.id }} · Activo</dd>
+              </div>
+              <div>
+                <dt>Ingreso</dt>
+                <dd>{{ dateTime(e.admissionDate) }}</dd>
+              </div>
+            </dl>
+          </section>
+        }
       } @else {
         <cc-field label="Episodio (identificador)" inputId="ho-episode" [required]="true" [error]="error(f.episodeId)">
           <input
@@ -93,6 +125,13 @@ export class HandoverForm {
 
   protected readonly sections = SBAR_SECTIONS;
   protected readonly dateTime = formatDateTime;
+  protected readonly date = formatDate;
+
+  protected sexLabel(value: string | null | undefined): string {
+    if (!value) return 'Sin información disponible';
+    const known: Record<string, string> = { F: 'Femenino', M: 'Masculino' };
+    return known[value.toUpperCase()] ?? value;
+  }
 
   // Con `episodes:read` se ofrece una lista; sin él (p. ej. enfermería) se pide el identificador.
   protected readonly episodes = httpResource<PaginaEpisodios>(() =>
@@ -109,6 +148,11 @@ export class HandoverForm {
     assessment: '',
     recommendation: '',
   });
+  protected readonly selectedEpisode = computed(() => {
+    const id = Number(this.model().episodeId);
+    return id ? this.activeEpisodes().find((e) => e.id === id) : undefined;
+  });
+
   protected readonly f = form(this.model, (p) => {
     required(p.episodeId, { message: 'Indica el episodio.' });
     validate(p.episodeId, ({ value }) =>

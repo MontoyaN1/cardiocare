@@ -1,6 +1,6 @@
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Handover, Icon, ListScroll, PaginaHandovers, SessionStore, State } from '@cardiocare/shared';
+import { Handover, Icon, PaginaHandovers, SessionStore, State } from '@cardiocare/shared';
 import { HandoverCard } from '../components/handover-card';
 import { HANDOVERS_URL, isPending, PAGE_SIZE, PAGE_SIZE_MAX, PAGE_SIZE_STEP } from '../data/shifts.api';
 import { HandoverForm } from './handover-form';
@@ -8,7 +8,7 @@ import { HandoverForm } from './handover-form';
 /** Entregas de turno (RF-13): pendientes primero, alta en modal, filtro por episodio. */
 @Component({
   selector: 'cc-handover-list',
-  imports: [State, ListScroll, HandoverCard, HandoverForm, Icon],
+  imports: [State, HandoverCard, HandoverForm, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './handover-list.css',
   host: { '(document:keydown.escape)': 'closeCreate()' },
@@ -97,19 +97,25 @@ import { HandoverForm } from './handover-form';
             <p class="cc-muted" data-testid="pending-count">
               {{ pendingCount() }} {{ pendingCount() === 1 ? 'pendiente de recepción' : 'pendientes de recepción' }}
             </p>
-            <cc-list-scroll
-              label="Lista de entregas"
-              [loaded]="data.content.length"
-              [total]="data.totalElements"
-              [loadingMore]="handovers.isLoading()"
-              (loadMore)="loadMore()"
-            >
-              <ul class="list">
-                @for (h of sorted(); track h.id) {
-                  <li><cc-handover-card [handover]="h" (confirmed)="handovers.reload()" /></li>
+            <ul class="list" aria-label="Lista de entregas">
+              @for (h of sorted(); track h.id) {
+                <li><cc-handover-card [handover]="h" (confirmed)="handovers.reload()" /></li>
+              }
+            </ul>
+            <footer class="list-footer cc-cluster">
+              <p class="cc-muted list-meta" aria-live="polite">
+                @if (data.content.length >= data.totalElements) {
+                  {{ data.totalElements }} entrega{{ data.totalElements === 1 ? '' : 's' }}
+                } @else {
+                  {{ data.content.length }} de {{ data.totalElements }} entregas
                 }
-              </ul>
-            </cc-list-scroll>
+              </p>
+              @if (handovers.isLoading()) {
+                <span class="cc-muted">Cargando…</span>
+              } @else if (data.content.length < data.totalElements) {
+                <button type="button" class="cc-btn cc-btn--ghost cc-hit" (click)="loadMore()">Cargar más</button>
+              }
+            </footer>
           }
         }
       </div>

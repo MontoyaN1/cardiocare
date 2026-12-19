@@ -1,5 +1,6 @@
 package com.cardiocare.fase3;
 
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -10,8 +11,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -29,6 +32,9 @@ class Fase3ClinicalTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    EntityManager em;
 
     private String bearer() throws Exception {
         String response = mvc.perform(post("/auth/login")
@@ -119,6 +125,93 @@ class Fase3ClinicalTest {
                         .header("Authorization", bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    private long idOf(String json) {
+        return Long.parseLong(json.replaceAll("^\\{\"id\":(\\d+).*", "$1"));
+    }
+
+    @Test
+    void corregirVital_propio_guardaVersionAnterior_yAnular_noBorra() throws Exception {
+        String token = bearer();
+        long id = idOf(mvc.perform(post("/vital-sign-records").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"episodeId\":1,\"heartRate\":70}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString());
+
+        mvc.perform(put("/vital-sign-records/" + id).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"heartRate\":74}"))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(put("/vital-sign-records/" + id).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"heartRate\":74,\"reason\":\"Error de digitación\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.heartRate").value(74))
+                .andExpect(jsonPath("$.correctedAt").exists())
+                .andExpect(jsonPath("$.professionalName").isNotEmpty());
+        Integer versiones = jdbc.queryForObject(
+                "SELECT count(*) FROM vital_sign_record_versions WHERE record_id = ? AND heart_rate = 70",
+                Integer.class, id);
+        assertThat(versiones).isEqualTo(1);
+
+        mvc.perform(post("/vital-sign-records/" + id + "/annul").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Paciente equivocado\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.annulledAt").exists());
+        mvc.perform(post("/vital-sign-records/" + id + "/annul").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Otra vez\"}"))
+                .andExpect(status().isConflict());
+        Integer sigue = jdbc.queryForObject(
+                "SELECT count(*) FROM vital_sign_records WHERE id = ?", Integer.class, id);
+        assertThat(sigue).isEqualTo(1);
+    }
+
+    @Test
+    void corregirNota_ajena_403() throws Exception {
+        Long otro = jdbc.queryForObject("SELECT id FROM users WHERE username = 'enfermera1'", Long.class);
+        Long noteId = jdbc.queryForObject("""
+                INSERT INTO clinical_notes (episode_id, professional_id, content)
+                VALUES (1, ?, 'Nota ficticia de otra persona') RETURNING id
+                """, Long.class, otro);
+        mvc.perform(put("/clinical-notes/" + noteId).header("Authorization", bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"Cambio\",\"reason\":\"Prueba\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/clinical-notes/" + noteId + "/annul").header("Authorization", bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Prueba\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void editarYEliminarActividad() throws Exception {
+        String token = bearer();
+        long id = idOf(mvc.perform(post("/tasks").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"episodeId\":1,\"title\":\"Actividad ficticia\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString());
+
+        mvc.perform(put("/tasks/" + id).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Actividad editada\",\"instructions\":\"Paso 1\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Actividad editada"))
+                .andExpect(jsonPath("$.instructions").value("Paso 1"));
+
+        mvc.perform(delete("/tasks/" + id).header("Authorization", token))
+                .andExpect(status().isNoContent());
+        em.flush();
+        Integer quedan = jdbc.queryForObject("SELECT count(*) FROM tasks WHERE id = ?", Integer.class, id);
+        assertThat(quedan).isZero();
+        Integer auditado = jdbc.queryForObject(
+                "SELECT count(*) FROM audit_logs WHERE action = 'TASK_DELETED'", Integer.class);
+        assertThat(auditado).isGreaterThanOrEqualTo(1);
     }
 
     @Test

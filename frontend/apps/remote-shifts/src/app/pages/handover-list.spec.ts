@@ -37,14 +37,33 @@ describe('HandoverList', () => {
     expect(el.querySelector('[data-testid="pending-count"]')?.textContent).toContain('2 pendientes');
   });
 
-  it('muestra las 4 secciones SBAR al expandir el detalle', async () => {
-    const { fixture, el } = await loaded([fakeHandover(1)]);
-    expect(el.querySelector('dl.sbar')).toBeNull();
-    (Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Ver contenido SBAR')) as HTMLButtonElement).click();
-    fixture.detectChanges();
+  it('muestra siempre las 4 secciones SBAR, sin botón para ocultarlas', async () => {
+    const { el } = await loaded([fakeHandover(1)]);
+    expect(el.querySelector('dl.sbar')).not.toBeNull();
+    expect(el.textContent).not.toContain('contenido SBAR');
     const dts = Array.from(el.querySelectorAll('dt')).map((d) => d.textContent?.replace(/\s+/g, ' ').trim());
     expect(dts).toEqual(['S Situación', 'B Antecedentes', 'A Evaluación', 'R Recomendación']);
     expect(el.textContent).toContain('Recomendación 1');
+  });
+
+  it('muestra el paciente y despliega/oculta los datos del paciente y episodio', async () => {
+    const { el, fixture } = await loaded([fakeHandover(1)]);
+    expect(el.querySelector('[data-testid="handover-patient"]')?.textContent).toContain('Paciente Demo Ficticio');
+    expect(el.querySelector('[data-testid="episode-details"]')).toBeNull();
+
+    const toggle = el.querySelector('[data-testid="details-toggle"]') as HTMLButtonElement;
+    toggle.click();
+    await settle(fixture);
+    const details = el.querySelector('[data-testid="episode-details"]')?.textContent ?? '';
+    expect(details).toContain('CC 1000000009');
+    expect(details).toContain('Masculino');
+    expect(details).toContain('Activo');
+    expect(details).toContain('Sin alta');
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
+    toggle.click();
+    await settle(fixture);
+    expect(el.querySelector('[data-testid="episode-details"]')).toBeNull();
   });
 
   it('quien no tiene handovers:receive no ve el botón de confirmar recepción', async () => {
@@ -65,18 +84,44 @@ describe('HandoverList', () => {
     confirmButton(el)!.click();
     const post = await nextMatch(fixture, http, isMethod('POST', `${HANDOVERS}/1/confirm`));
     expect(post.request.body).toEqual({ receivedBy: 7 });
-    post.flush(fakeHandover(1, { receivedBy: 7, receivedAt: '2026-12-10T12:00:00Z' }));
-    (await nextMatch(fixture, http, isGet(HANDOVERS))).flush(page([fakeHandover(1, { receivedBy: 7, receivedAt: '2026-12-10T12:00:00Z' })]));
+    const received = {
+      receivedBy: 7,
+      receivedByName: 'Jefe Demo Turno',
+      receivedByRoles: ['JEFE_ENFERMERIA'],
+      receivedAt: '2026-12-10T12:00:00Z',
+    };
+    post.flush(fakeHandover(1, received));
+    (await nextMatch(fixture, http, isGet(HANDOVERS))).flush(page([fakeHandover(1, received)]));
     const tasks = await nextMatch(fixture, http, isGet(TASKS));
     expect(tasks.request.params.get('episodeId')).toBe('4');
     expect(tasks.request.params.get('status')).toBe('PENDING');
-    tasks.flush(page([fakeTask(5, { assigneeId: 7, title: 'Control de dolor' })]));
+    tasks.flush(
+      page([
+        fakeTask(5, {
+          assigneeId: 7,
+          assigneeName: 'Jefe Demo Turno',
+          assigneeRoles: ['JEFE_ENFERMERIA'],
+          title: 'Control de dolor',
+          instructions: 'Registrar escala antes y después',
+        }),
+      ]),
+    );
     await settle(fixture);
     expect(el.querySelector('article')?.getAttribute('data-pending')).toBeNull();
     expect(confirmButton(el)).toBeUndefined();
+    const meta = el.querySelector('article .meta')?.textContent ?? '';
+    expect(meta).toContain('Entregó: Enfermera Demo Uno');
+    expect(meta).toContain('Recibió: Jefe Demo Turno');
+    expect(meta).not.toContain('#');
+    expect(el.querySelector('[data-testid="delivered-role"]')?.textContent).toContain('Enfermería');
+    expect(el.querySelector('[data-testid="received-role"]')?.textContent).toContain('Jefatura de enfermería');
     const pending = el.querySelector('[data-testid="pending-tasks"]')?.textContent ?? '';
     expect(pending).toContain('Control de dolor');
-    expect(pending).toContain('Profesional #7');
+    expect(pending).not.toContain('Profesional #');
+    const assignee = el.querySelector('[data-testid="task-assignee"]')?.textContent ?? '';
+    expect(assignee).toContain('A cargo de: Jefe Demo Turno');
+    expect(assignee).toContain('Jefatura de enfermería');
+    expect(el.querySelector('[data-testid="task-guidance"]')?.textContent).toContain('Registrar escala antes y después');
   });
 
   it('una entrega ya recibida ofrece ver las pendientes del episodio bajo demanda', async () => {

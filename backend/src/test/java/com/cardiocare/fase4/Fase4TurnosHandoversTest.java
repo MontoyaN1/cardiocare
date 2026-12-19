@@ -1,5 +1,6 @@
 package com.cardiocare.fase4;
 
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -54,10 +55,19 @@ class Fase4TurnosHandoversTest {
     void crearTask_201_yPendiente() throws Exception {
         mvc.perform(post("/tasks").header("Authorization", bearer())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"episodeId\":1,\"title\":\"Control de signos vitales\"}"))
+                        .content("""
+                                {"episodeId":1,"title":"Control de signos vitales",
+                                 "instructions":"Tomar TA y FC","precautions":"No omitir el registro",
+                                 "relevantInfo":"Registrar en Signos vitales"}
+                                """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
-                .andExpect(jsonPath("$.status").value("PENDING"));
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.instructions").value("Tomar TA y FC"))
+                .andExpect(jsonPath("$.precautions").value("No omitir el registro"))
+                .andExpect(jsonPath("$.relevantInfo").value("Registrar en Signos vitales"))
+                .andExpect(jsonPath("$.assigneeName").isNotEmpty())
+                .andExpect(jsonPath("$.assigneeRoles").isArray());
     }
 
     @Test
@@ -135,7 +145,7 @@ class Fase4TurnosHandoversTest {
                                 """))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
-        int shiftId = Integer.parseInt(creado.replaceAll(".*\"id\":(\\d+).*", "$1"));
+        int shiftId = JsonPath.<Integer>read(creado, "$.id");
 
         mvc.perform(post("/shifts/" + shiftId + "/assignments").header("Authorization", bearer())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -170,7 +180,7 @@ class Fase4TurnosHandoversTest {
                                 """))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
-        int shiftId = Integer.parseInt(creado.replaceAll(".*\"id\":(\\d+).*", "$1"));
+        int shiftId = JsonPath.<Integer>read(creado, "$.id");
 
         mvc.perform(patch("/shifts/" + shiftId).header("Authorization", bearer())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -228,7 +238,7 @@ class Fase4TurnosHandoversTest {
                                 """))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
-        int handoverId = Integer.parseInt(creado.replaceAll(".*\"id\":(\\d+).*", "$1"));
+        int handoverId = JsonPath.<Integer>read(creado, "$.id");
         int enfermera1 = idDe("enfermera1");
 
         // Identidad: quien confirma debe ser receivedBy (token de enfermera1).
@@ -237,7 +247,13 @@ class Fase4TurnosHandoversTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"receivedBy\":" + enfermera1 + "}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.receivedAt").exists());
+                .andExpect(jsonPath("$.receivedAt").exists())
+                .andExpect(jsonPath("$.deliveredByName").isNotEmpty())
+                .andExpect(jsonPath("$.episode.patientName").isNotEmpty())
+                .andExpect(jsonPath("$.episode.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.receivedByName").isNotEmpty())
+                .andExpect(jsonPath("$.deliveredByRoles").isArray())
+                .andExpect(jsonPath("$.receivedByRoles[0]").value("ENFERMERO"));
 
         Integer transferidas = jdbc.queryForObject("""
                 SELECT count(*) FROM task_assignments a
@@ -266,7 +282,7 @@ class Fase4TurnosHandoversTest {
                                 """))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
-        int handoverId = Integer.parseInt(creado.replaceAll(".*\"id\":(\\d+).*", "$1"));
+        int handoverId = JsonPath.<Integer>read(creado, "$.id");
 
         mvc.perform(post("/shift-handovers/" + handoverId + "/confirm").header("Authorization", bearer())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -295,7 +311,7 @@ class Fase4TurnosHandoversTest {
                                 """))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
-        int handoverId = Integer.parseInt(creado.replaceAll(".*\"id\":(\\d+).*", "$1"));
+        int handoverId = JsonPath.<Integer>read(creado, "$.id");
 
         mvc.perform(post("/shift-handovers/" + handoverId + "/confirm")
                         .header("Authorization", bearerAs("enfermera1", "enfermera123"))
@@ -321,7 +337,7 @@ class Fase4TurnosHandoversTest {
                                 """))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
-        int handoverId = Integer.parseInt(creado.replaceAll(".*\"id\":(\\d+).*", "$1"));
+        int handoverId = JsonPath.<Integer>read(creado, "$.id");
 
         mvc.perform(post("/shift-handovers/" + handoverId + "/confirm").header("Authorization", bearer())
                         .contentType(MediaType.APPLICATION_JSON)

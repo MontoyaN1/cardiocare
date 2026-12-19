@@ -232,7 +232,7 @@ const STATUS: Record<EstadoEpisodio, { label: string; tone: BadgeTone }> = {
                 <button
                   type="button"
                   class="cc-btn cc-btn--danger cc-hit"
-                  [disabled]="deletingBusy()"
+                  [disabled]="deletingBusy() || target.status !== 'ACTIVE'"
                   (click)="confirmDelete()"
                   data-testid="episode-delete-confirm-btn"
                 >
@@ -287,10 +287,11 @@ export class PatientDetail {
     return this.episodes.value().content.find((e) => e.id === id);
   });
 
+  /** Episodio a eliminar; si otro usuario lo cerró, el diálogo conserva su mensaje de error. */
   protected readonly deleteTarget = computed(() => {
     const id = this.deleting();
     if (id === null || !this.canCreateEpisode() || !this.episodes.hasValue()) return undefined;
-    return this.episodes.value().content.find((e) => e.id === id && e.status === 'ACTIVE');
+    return this.episodes.value().content.find((e) => e.id === id);
   });
 
   protected status(value: EstadoEpisodio) {
@@ -317,7 +318,7 @@ export class PatientDetail {
 
   protected confirmDelete(): void {
     const target = this.deleteTarget();
-    if (!target || this.deletingBusy() || !this.canCreateEpisode()) return;
+    if (!target || target.status !== 'ACTIVE' || this.deletingBusy() || !this.canCreateEpisode()) return;
     this.deletingBusy.set(true);
     this.deleteError.set('');
     this.api.deleteEpisode(target.id).subscribe({

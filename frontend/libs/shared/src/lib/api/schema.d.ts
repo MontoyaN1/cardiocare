@@ -745,6 +745,75 @@ export interface paths {
         };
         trace?: never;
     };
+    "/tasks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Edita una actividad de un episodio activo (auditado) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TareaEdicion"];
+                };
+            };
+            responses: {
+                /** @description Actividad actualizada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TareaDetalle"];
+                    };
+                };
+                400: ProblemaJson;
+                403: ProblemaJson;
+                404: components["responses"]["NoEncontrado"];
+                409: ProblemaJson;
+            };
+        };
+        post?: never;
+        /** Elimina una actividad de un episodio activo (auditado) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Actividad eliminada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: ProblemaJson;
+                404: components["responses"]["NoEncontrado"];
+                409: ProblemaJson;
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/shift-staff": {
         parameters: {
             query?: never;
@@ -1322,6 +1391,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/vital-sign-records/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Corrige un registro de signos vitales propio (episodio activo, no anulado); guarda la versión anterior */
+        put: CorregirAnular<components["schemas"]["RegistroVitalCorreccion"], components["schemas"]["RegistroVitalDetalle"]>;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vital-sign-records/{id}/annul": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Anula un registro de signos vitales propio con motivo (no se borra) */
+        post: CorregirAnular<components["schemas"]["Anulacion"], components["schemas"]["RegistroVitalDetalle"]>;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical-notes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Corrige una nota propia (episodio activo, no anulada); guarda la versión anterior */
+        put: CorregirAnular<components["schemas"]["NotaCorreccion"], components["schemas"]["NotaDetalle"]>;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinical-notes/{id}/annul": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Anula una nota propia con motivo (no se borra) */
+        post: CorregirAnular<components["schemas"]["Anulacion"], components["schemas"]["NotaDetalle"]>;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/episodes/{id}/summary": {
         parameters: {
             query?: never;
@@ -1562,6 +1699,13 @@ export interface components {
             id: number;
             /** Format: int64 */
             patientId: number;
+            /** @description Nombre y apellido del paciente (ficticio), para identificar el episodio */
+            patientName?: string;
+            /** @description Tipo y número de documento del paciente (ficticio) */
+            patientDocument?: string;
+            /** Format: date */
+            patientBirthDate?: string;
+            patientSex?: string;
             /** Format: date-time */
             admissionDate: string;
             /** Format: date-time */
@@ -1611,7 +1755,14 @@ export interface components {
             /** Format: int64 */
             episodeId: number;
             title: string;
+            /** @description Resumen breve de la actividad */
             description?: string;
+            /** @description Qué hacer y cómo hacerlo (pasos) */
+            instructions?: string;
+            /** @description Qué no hacer, precauciones y señales para avisar */
+            precautions?: string;
+            /** @description Información relevante para realizar bien la actividad (materiales, registro, coordinación) */
+            relevantInfo?: string;
             /** Format: date-time */
             dueDate?: string;
         };
@@ -1622,6 +1773,12 @@ export interface components {
             episodeId: number;
             title: string;
             description?: string;
+            /** @description Qué hacer y cómo hacerlo (pasos) */
+            instructions?: string;
+            /** @description Qué no hacer, precauciones y señales para avisar */
+            precautions?: string;
+            /** @description Información relevante para realizar bien la actividad */
+            relevantInfo?: string;
             status: components["schemas"]["EstadoTarea"];
             /** Format: date-time */
             dueDate?: string;
@@ -1630,8 +1787,22 @@ export interface components {
              * @description Profesional con la asignación vigente (última asignación registrada)
              */
             assigneeId?: number;
+            /** @description Nombre completo del profesional a cargo (ficticio) */
+            assigneeName?: string;
+            /** @description Roles del profesional a cargo */
+            assigneeRoles?: string[];
             /** Format: date-time */
             createdAt?: string;
+        };
+        /** @description Edición de una actividad de un episodio activo (el estado se cambia por /status) */
+        TareaEdicion: {
+            title: string;
+            description?: string;
+            instructions?: string;
+            precautions?: string;
+            relevantInfo?: string;
+            /** Format: date-time */
+            dueDate?: string | null;
         };
         CambioEstadoTarea: {
             status: components["schemas"]["EstadoTarea"];
@@ -1703,10 +1874,20 @@ export interface components {
             id: number;
             /** Format: int64 */
             episodeId: number;
+            /** @description Resumen del episodio y del paciente (ficticio) para identificar la entrega */
+            episode?: components["schemas"]["EpisodioDetalle"];
             /** Format: int64 */
             deliveredBy: number;
+            /** @description Nombre completo de quien entregó (ficticio) */
+            deliveredByName?: string;
+            /** @description Roles de quien entregó */
+            deliveredByRoles?: string[];
             /** Format: int64 */
             receivedBy?: number | null;
+            /** @description Nombre completo de quien recibió (ficticio) */
+            receivedByName?: string | null;
+            /** @description Roles de quien recibió */
+            receivedByRoles?: string[] | null;
             situation: string;
             background: string;
             assessment: string;
@@ -1751,6 +1932,9 @@ export interface components {
              * @description Profesional que registró (trazabilidad, regla dura de convenciones)
              */
             professionalId: number;
+            /** @description Nombre completo de quien registró (ficticio) */
+            professionalName?: string;
+            professionalRoles?: string[];
             systolicPressure?: number;
             diastolicPressure?: number;
             heartRate?: number;
@@ -1759,6 +1943,33 @@ export interface components {
             temperature?: number;
             /** Format: date-time */
             recordedAt: string;
+            /**
+             * Format: date-time
+             * @description Última corrección (la versión anterior se conserva en el historial)
+             */
+            correctedAt?: string | null;
+            correctionReason?: string | null;
+            /**
+             * Format: date-time
+             * @description Si tiene valor, el registro está anulado (no se borra; se excluye de tendencias e IA)
+             */
+            annulledAt?: string | null;
+            annulReason?: string | null;
+        };
+        /** @description Corrección de un registro propio con episodio activo; exige motivo y conserva la versión anterior */
+        RegistroVitalCorreccion: {
+            systolicPressure?: number;
+            diastolicPressure?: number;
+            heartRate?: number;
+            respiratoryRate?: number;
+            oxygenSaturation?: number;
+            temperature?: number;
+            /** @description Motivo de la corrección */
+            reason: string;
+        };
+        /** @description Anulación con motivo; el registro se conserva marcado como anulado */
+        Anulacion: {
+            reason: string;
         };
         PaginaRegistrosVitales: {
             content: components["schemas"]["RegistroVitalDetalle"][];
@@ -1779,9 +1990,30 @@ export interface components {
             episodeId: number;
             /** Format: int64 */
             professionalId: number;
+            /** @description Nombre completo de quien registró (ficticio) */
+            professionalName?: string;
+            professionalRoles?: string[];
             content: string;
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: date-time
+             * @description Última corrección (la versión anterior se conserva en el historial)
+             */
+            correctedAt?: string | null;
+            correctionReason?: string | null;
+            /**
+             * Format: date-time
+             * @description Si tiene valor, la nota está anulada (no se borra; se excluye de la IA)
+             */
+            annulledAt?: string | null;
+            annulReason?: string | null;
+        };
+        /** @description Corrección de una nota propia con episodio activo; exige motivo y conserva la versión anterior */
+        NotaCorreccion: {
+            content: string;
+            /** @description Motivo de la corrección */
+            reason: string;
         };
         PaginaNotas: {
             content: components["schemas"]["NotaDetalle"][];
@@ -1864,3 +2096,40 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export type operations = Record<string, never>;
+type ProblemaJson = {
+    headers: {
+        [name: string]: unknown;
+    };
+    content: {
+        "application/problem+json": components["schemas"]["ProblemDetail"];
+    };
+};
+type CorregirAnular<TBody, TOk> = {
+    parameters: {
+        query?: never;
+        header?: never;
+        path: {
+            id: components["parameters"]["Id"];
+        };
+        cookie?: never;
+    };
+    requestBody: {
+        content: {
+            "application/json": TBody;
+        };
+    };
+    responses: {
+        200: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": TOk;
+            };
+        };
+        400: ProblemaJson;
+        403: ProblemaJson;
+        404: components["responses"]["NoEncontrado"];
+        409: ProblemaJson;
+    };
+};

@@ -10,4 +10,8 @@ public interface NoteRepository extends JpaRepository<ClinicalNote, Long> {
 
     @Query("SELECT n FROM ClinicalNote n WHERE (:episodeId IS NULL OR n.episode.id = :episodeId)")
     Page<ClinicalNote> search(@Param("episodeId") Long episodeId, Pageable pageable);
+
+    /** Solo notas vigentes (no anuladas): lo que alimenta la IA. */
+    @Query("SELECT n FROM ClinicalNote n WHERE n.episode.id = :episodeId AND n.annulledAt IS NULL")
+    Page<ClinicalNote> searchValid(@Param("episodeId") Long episodeId, Pageable pageable);
 }

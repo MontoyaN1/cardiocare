@@ -75,6 +75,14 @@ public class EpisodeService {
                 """).setParameter("id", episodeId).executeUpdate();
         em.createNativeQuery("DELETE FROM tasks WHERE episode_id = :id")
                 .setParameter("id", episodeId).executeUpdate();
+        em.createNativeQuery("""
+                DELETE FROM vital_sign_record_versions
+                WHERE record_id IN (SELECT id FROM vital_sign_records WHERE episode_id = :id)
+                """).setParameter("id", episodeId).executeUpdate();
+        em.createNativeQuery("""
+                DELETE FROM clinical_note_versions
+                WHERE note_id IN (SELECT id FROM clinical_notes WHERE episode_id = :id)
+                """).setParameter("id", episodeId).executeUpdate();
         em.createNativeQuery("DELETE FROM vital_sign_records WHERE episode_id = :id")
                 .setParameter("id", episodeId).executeUpdate();
         em.createNativeQuery("DELETE FROM clinical_notes WHERE episode_id = :id")

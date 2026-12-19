@@ -115,13 +115,13 @@ public class AiProxyService {
         Patient patient = patients.findById(episode.getPatient().getId()).orElseThrow();
 
         List<EpisodeContext.VitalBrief> vitalsBrief = reverse(
-                vitals.search(episodeId, PageRequest.of(0, 10, Sort.by("id").descending())).getContent())
+                vitals.searchValid(episodeId, PageRequest.of(0, 10, Sort.by("id").descending())).getContent())
                 .stream().map(v -> new EpisodeContext.VitalBrief(v.getId(), v.getRecordedAt().toString(),
                         v.getHeartRate(), v.getSystolicPressure(), v.getDiastolicPressure(),
                         v.getOxygenSaturation(), v.getTemperature()))
                 .toList();
         List<EpisodeContext.NoteBrief> notesBrief = reverse(
-                notes.search(episodeId, PageRequest.of(0, 10, Sort.by("id").descending())).getContent())
+                notes.searchValid(episodeId, PageRequest.of(0, 10, Sort.by("id").descending())).getContent())
                 .stream().map(n -> new EpisodeContext.NoteBrief(n.getId(), n.getCreatedAt().toString(), n.getContent()))
                 .toList();
         List<Task> allTasks = tasks.search(episodeId, null, false,

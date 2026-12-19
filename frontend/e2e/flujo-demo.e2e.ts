@@ -160,30 +160,35 @@ test('3. Enfermería ve sus actividades, no entra a administración ni a pacient
 test('4. Enfermería registra signos vitales, una nota y una actividad del episodio', async () => {
   await nurse.goto(`/care/episodes/${episodeId}`);
   await expect(nurse.getByTestId('episode-tabs')).toBeVisible();
+  await nurse.getByTestId('vitals-add').click();
+  const vitalsModal = nurse.getByTestId('vitals-form-modal');
   await nurse.fill('#vs-heartRate', '999');
-  await nurse.getByRole('button', { name: 'Registrar signos vitales' }).click();
+  await vitalsModal.getByRole('button', { name: 'Registrar', exact: true }).click();
   await expect(nurse.getByText('debe estar entre 0 y 300')).toBeVisible();
 
   await nurse.fill('#vs-heartRate', '88');
   await nurse.fill('#vs-oxygenSaturation', '97');
-  await nurse.getByRole('button', { name: 'Registrar signos vitales' }).click();
+  await vitalsModal.getByRole('button', { name: 'Registrar', exact: true }).click();
+  await expect(vitalsModal).toHaveCount(0);
   await expect(nurse.locator('cc-vitals-section tbody tr')).toHaveCount(1);
 
   await nurse.getByRole('button', { name: 'Notas' }).click();
+  await nurse.getByTestId('note-add').click();
   await nurse.fill('#note-content', `Evolución ficticia ${stamp}: paciente estable.`);
-  await nurse.getByRole('button', { name: 'Agregar' }).click();
-  await expect(nurse.locator('cc-notes-section li', { hasText: `Evolución ficticia ${stamp}` })).toBeVisible();
+  await nurse.getByTestId('note-form-modal').getByRole('button', { name: 'Agregar', exact: true }).click();
+  await expect(nurse.locator('cc-notes-section tbody tr', { hasText: `Evolución ficticia ${stamp}` })).toBeVisible();
 
   await nurse.getByRole('button', { name: 'Actividades' }).click();
+  await nurse.getByTestId('task-add').click();
   await nurse.fill('#task-title', `Control de herida ${stamp}`);
-  await nurse.getByRole('button', { name: 'Crear actividad' }).click();
-  await expect(nurse.getByText(`Control de herida ${stamp}`)).toBeVisible();
+  await nurse.getByTestId('task-form-modal').getByRole('button', { name: 'Crear actividad' }).click();
+  await expect(nurse.locator('cc-task-panel tbody', { hasText: `Control de herida ${stamp}` })).toBeVisible();
 });
 
 test('5. CardioCare AI: borrador con fuentes, marcado de revisión; aceptar no crea notas', async () => {
   await nurse.goto(`/care/episodes/${episodeId}`);
   await nurse.getByRole('button', { name: 'Notas' }).click();
-  const notes = nurse.locator('cc-notes-section li');
+  const notes = nurse.locator('cc-notes-section tbody tr');
   await expect(notes.first()).toBeVisible();
   const before = await notes.count();
 
@@ -224,7 +229,7 @@ test('6. Entrega de turno SBAR: enfermería entrega, otro usuario confirma y ve 
   await card.getByRole('button', { name: 'Confirmar recepción' }).click();
   await expect(card.getByText('Recepción confirmada')).toBeVisible();
   await expect(card.getByTestId('pending-tasks')).toContainText(`Control de herida ${stamp}`);
-  await expect(card.getByTestId('pending-tasks')).toContainText('Profesional #1');
+  await expect(card.getByTestId('pending-tasks')).toContainText('A cargo de:');
 });
 
 test('7. Resiliencia: con la IA detenida la app sigue operando y el resumen falla con mensaje claro', async () => {
@@ -238,9 +243,10 @@ test('7. Resiliencia: con la IA detenida la app sigue operando y el resumen fall
 
     // El resto del seguimiento sigue funcionando.
     await nurse.getByRole('button', { name: 'Notas' }).click();
+    await nurse.getByTestId('note-add').click();
     await nurse.fill('#note-content', `Nota con IA caída ${stamp}`);
-    await nurse.getByRole('button', { name: 'Agregar' }).click();
-    await expect(nurse.locator('cc-notes-section li', { hasText: `Nota con IA caída ${stamp}` })).toBeVisible();
+    await nurse.getByTestId('note-form-modal').getByRole('button', { name: 'Agregar', exact: true }).click();
+    await expect(nurse.locator('cc-notes-section tbody tr', { hasText: `Nota con IA caída ${stamp}` })).toBeVisible();
     await admin.goto('/clinical');
     await admin.getByTestId('patient-filter-toggle').click();
     await expect(admin.locator('#patient-search')).toBeVisible();

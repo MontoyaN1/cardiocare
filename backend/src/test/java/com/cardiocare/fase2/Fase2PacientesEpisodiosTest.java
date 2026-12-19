@@ -1,5 +1,6 @@
 package com.cardiocare.fase2;
 
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -31,6 +32,9 @@ class Fase2PacientesEpisodiosTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    EntityManager em;
 
     private String token() throws Exception {
         String body = """
@@ -183,6 +187,7 @@ class Fase2PacientesEpisodiosTest {
 
         mvc.perform(delete("/care-episodes/" + id).header("Authorization", bearer()))
                 .andExpect(status().isNoContent());
+        em.flush();
 
         Integer remaining = jdbc.queryForObject(
                 "SELECT count(*) FROM care_episodes WHERE id = ?", Integer.class, id);
