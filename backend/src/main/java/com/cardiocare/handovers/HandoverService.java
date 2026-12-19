@@ -14,6 +14,10 @@ import com.cardiocare.tasks.TaskAssignmentRepository;
 import com.cardiocare.tasks.TaskRepository;
 import com.cardiocare.users.UserRepository;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -45,7 +49,20 @@ public class HandoverService {
     PageResponse<HandoverDetail> search(Long episodeId, int page, int size) {
         Page<ShiftHandover> result = handovers.search(episodeId,
                 PageRequest.of(page, size, Sort.by("id")));
-        return PageResponse.from(result, HandoverDetail::from);
+        Set<Long> ids = new HashSet<>();
+        for (ShiftHandover h : result.getContent()) {
+            ids.add(h.getDeliveredBy());
+            if (h.getReceivedBy() != null) {
+                ids.add(h.getReceivedBy());
+            }
+        }
+        Map<Long, User> byId = new HashMap<>();
+        users.findAllById(ids).forEach(u -> byId.put(u.getId(), u));
+        return PageResponse.from(result, h -> HandoverDetail.from(h, byId::get));
+    }
+
+    private User userOf(Long userId) {
+        return users.findById(userId).orElse(null);
     }
 
     @Transactional
@@ -56,7 +73,7 @@ public class HandoverService {
         ShiftHandover saved = handovers.save(new ShiftHandover(
                 episode, deliveredBy,
                 request.situation(), request.background(), request.assessment(), request.recommendation()));
-        return HandoverDetail.from(saved);
+        return HandoverDetail.from(saved, this::userOf);
     }
 
     /**
@@ -83,6 +100,6 @@ public class HandoverService {
             assignments.save(new TaskAssignment(pendiente, request.receivedBy()));
         }
         audit.record(username, "HANDOVER_CONFIRMED", "ShiftHandover", id);
-        return HandoverDetail.from(handover);
+        return HandoverDetail.from(handover, this::userOf);
     }
 }

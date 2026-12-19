@@ -9,5 +9,8 @@ public record TaskCreateRequest(
         @NotNull Long episodeId,
         @NotBlank @Size(max = 150) String title,
         String description,
+        @Size(max = 4000) String instructions,
+        @Size(max = 4000) String precautions,
+        @Size(max = 4000) String relevantInfo,
         Instant dueDate) {
 }

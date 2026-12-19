@@ -421,6 +421,68 @@ paths:
         '404':
           $ref: '#/components/responses/NoEncontrado'
 
+  /tasks/{id}:
+    put:
+      tags: [tasks]
+      summary: Edita una actividad de un episodio activo (auditado)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TareaEdicion'
+      responses:
+        '200':
+          description: Actividad actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TareaDetalle'
+        '400':
+          description: Datos inválidos
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Sin permiso `tasks:write`
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: El episodio está cerrado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+    delete:
+      tags: [tasks]
+      summary: Elimina una actividad de un episodio activo (auditado)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: Actividad eliminada
+        '403':
+          description: Sin permiso `tasks:write`
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: El episodio está cerrado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
   /tasks/{id}/status:
     patch:
       tags: [tasks]
@@ -704,7 +766,7 @@ paths:
                 $ref: '#/components/schemas/PaginaRegistrosVitales'
     post:
       tags: [clinical]
-      summary: Registra signos vitales de un episodio (RF-09); sin actualización ni borrado (trazabilidad)
+      summary: Registra signos vitales de un episodio (RF-09); no se borran, solo se corrigen o anulan con motivo
       requestBody:
         required: true
         content:
@@ -727,6 +789,86 @@ paths:
         '404':
           $ref: '#/components/responses/NoEncontrado'
 
+  /vital-sign-records/{id}:
+    put:
+      tags: [clinical]
+      summary: Corrige un registro de signos vitales propio (episodio activo, no anulado); guarda la versión anterior
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistroVitalCorreccion'
+      responses:
+        '200':
+          description: Registro corregido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistroVitalDetalle'
+        '400':
+          description: Medida fuera de rango o motivo faltante
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Solo quien registró puede corregir
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: Episodio cerrado o registro anulado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
+  /vital-sign-records/{id}/annul:
+    post:
+      tags: [clinical]
+      summary: Anula un registro de signos vitales propio con motivo (no se borra)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Anulacion'
+      responses:
+        '200':
+          description: Registro anulado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistroVitalDetalle'
+        '400':
+          description: Motivo faltante
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Solo quien registró puede anular
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: Episodio cerrado o registro ya anulado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
   /clinical-notes:
     get:
       tags: [clinical]
@@ -748,7 +890,7 @@ paths:
                 $ref: '#/components/schemas/PaginaNotas'
     post:
       tags: [clinical]
-      summary: Registra una nota de evolución (RF-09); sin actualización ni borrado (trazabilidad)
+      summary: Registra una nota de evolución (RF-09); no se borra, solo se corrige o anula con motivo
       requestBody:
         required: true
         content:
@@ -770,6 +912,86 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
         '404':
           $ref: '#/components/responses/NoEncontrado'
+
+  /clinical-notes/{id}:
+    put:
+      tags: [clinical]
+      summary: Corrige una nota propia (episodio activo, no anulada); guarda la versión anterior
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotaCorreccion'
+      responses:
+        '200':
+          description: Nota corregida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotaDetalle'
+        '400':
+          description: Contenido o motivo faltante
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Solo quien registró puede corregir
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: Episodio cerrado o nota anulada
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
+  /clinical-notes/{id}/annul:
+    post:
+      tags: [clinical]
+      summary: Anula una nota propia con motivo (no se borra)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Anulacion'
+      responses:
+        '200':
+          description: Nota anulada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotaDetalle'
+        '400':
+          description: Motivo faltante
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Solo quien registró puede anular
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: Episodio cerrado o nota ya anulada
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
 
   /ai/episodes/{id}/summary:
     post:
@@ -1144,6 +1366,17 @@ components:
         patientId:
           type: integer
           format: int64
+        patientName:
+          type: string
+          description: Nombre y apellido del paciente (ficticio), para identificar el episodio
+        patientDocument:
+          type: string
+          description: Tipo y número de documento del paciente (ficticio)
+        patientBirthDate:
+          type: string
+          format: date
+        patientSex:
+          type: string
         admissionDate:
           type: string
           format: date-time
@@ -1234,6 +1467,19 @@ components:
           maxLength: 150
         description:
           type: string
+          description: Resumen breve de la actividad
+        instructions:
+          type: string
+          maxLength: 4000
+          description: Qué hacer y cómo hacerlo (pasos)
+        precautions:
+          type: string
+          maxLength: 4000
+          description: Qué no hacer, precauciones y señales para avisar
+        relevantInfo:
+          type: string
+          maxLength: 4000
+          description: Información relevante para realizar bien la actividad (materiales, registro, coordinación)
         dueDate:
           type: string
           format: date-time
@@ -1252,6 +1498,15 @@ components:
           type: string
         description:
           type: string
+        instructions:
+          type: string
+          description: Qué hacer y cómo hacerlo (pasos)
+        precautions:
+          type: string
+          description: Qué no hacer, precauciones y señales para avisar
+        relevantInfo:
+          type: string
+          description: Información relevante para realizar bien la actividad
         status:
           $ref: '#/components/schemas/EstadoTarea'
         dueDate:
@@ -1261,10 +1516,42 @@ components:
           type: integer
           format: int64
           description: Profesional con la asignación vigente (última asignación registrada)
+        assigneeName:
+          type: string
+          description: Nombre completo del profesional a cargo (ficticio)
+        assigneeRoles:
+          type: array
+          items:
+            type: string
+          description: Roles del profesional a cargo
         createdAt:
           type: string
           format: date-time
       required: [id, episodeId, title, status]
+
+    TareaEdicion:
+      type: object
+      description: Edición de una actividad de un episodio activo (el estado se cambia por /status)
+      properties:
+        title:
+          type: string
+          maxLength: 150
+        description:
+          type: string
+        instructions:
+          type: string
+          maxLength: 4000
+        precautions:
+          type: string
+          maxLength: 4000
+        relevantInfo:
+          type: string
+          maxLength: 4000
+        dueDate:
+          type: string
+          format: date-time
+          nullable: true
+      required: [title]
 
     CambioEstadoTarea:
       type: object
@@ -1409,13 +1696,35 @@ components:
         episodeId:
           type: integer
           format: int64
+        episode:
+          allOf:
+            - $ref: '#/components/schemas/EpisodioDetalle'
+          description: Resumen del episodio y del paciente (ficticio) para identificar la entrega
         deliveredBy:
           type: integer
           format: int64
+        deliveredByName:
+          type: string
+          description: Nombre completo de quien entregó (ficticio)
+        deliveredByRoles:
+          type: array
+          items:
+            type: string
+          description: Roles de quien entregó
         receivedBy:
           type: integer
           format: int64
           nullable: true
+        receivedByName:
+          type: string
+          nullable: true
+          description: Nombre completo de quien recibió (ficticio)
+        receivedByRoles:
+          type: array
+          nullable: true
+          items:
+            type: string
+          description: Roles de quien recibió
         situation:
           type: string
         background:
@@ -1504,6 +1813,13 @@ components:
           type: integer
           format: int64
           description: Profesional que registró (trazabilidad, regla dura de convenciones)
+        professionalName:
+          type: string
+          description: Nombre completo de quien registró (ficticio)
+        professionalRoles:
+          type: array
+          items:
+            type: string
         systolicPressure:
           type: number
         diastolicPressure:
@@ -1519,7 +1835,66 @@ components:
         recordedAt:
           type: string
           format: date-time
+        correctedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Última corrección (la versión anterior se conserva en el historial)
+        correctionReason:
+          type: string
+          nullable: true
+        annulledAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Si tiene valor, el registro está anulado (no se borra; se excluye de tendencias e IA)
+        annulReason:
+          type: string
+          nullable: true
       required: [id, episodeId, professionalId, recordedAt]
+
+    RegistroVitalCorreccion:
+      type: object
+      description: Corrección de un registro propio con episodio activo; exige motivo y conserva la versión anterior
+      properties:
+        systolicPressure:
+          type: number
+          minimum: 20
+          maximum: 300
+        diastolicPressure:
+          type: number
+          minimum: 10
+          maximum: 200
+        heartRate:
+          type: number
+          minimum: 0
+          maximum: 300
+        respiratoryRate:
+          type: number
+          minimum: 0
+          maximum: 80
+        oxygenSaturation:
+          type: number
+          minimum: 0
+          maximum: 100
+        temperature:
+          type: number
+          minimum: 25
+          maximum: 45
+        reason:
+          type: string
+          maxLength: 500
+          description: Motivo de la corrección
+      required: [reason]
+
+    Anulacion:
+      type: object
+      description: Anulación con motivo; el registro se conserva marcado como anulado
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+      required: [reason]
 
     PaginaRegistrosVitales:
       type: object
@@ -1559,12 +1934,48 @@ components:
         professionalId:
           type: integer
           format: int64
+        professionalName:
+          type: string
+          description: Nombre completo de quien registró (ficticio)
+        professionalRoles:
+          type: array
+          items:
+            type: string
         content:
           type: string
         createdAt:
           type: string
           format: date-time
+        correctedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Última corrección (la versión anterior se conserva en el historial)
+        correctionReason:
+          type: string
+          nullable: true
+        annulledAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Si tiene valor, la nota está anulada (no se borra; se excluye de la IA)
+        annulReason:
+          type: string
+          nullable: true
       required: [id, episodeId, professionalId, content, createdAt]
+
+    NotaCorreccion:
+      type: object
+      description: Corrección de una nota propia con episodio activo; exige motivo y conserva la versión anterior
+      properties:
+        content:
+          type: string
+          maxLength: 4000
+        reason:
+          type: string
+          maxLength: 500
+          description: Motivo de la corrección
+      required: [content, reason]
 
     PaginaNotas:
       type: object

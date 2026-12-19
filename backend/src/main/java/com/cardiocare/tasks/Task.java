@@ -31,6 +31,15 @@ public class Task {
     @Column
     private String description;
 
+    @Column
+    private String instructions;
+
+    @Column
+    private String precautions;
+
+    @Column(name = "relevant_info")
+    private String relevantInfo;
+
     @Column(nullable = false, length = 30)
     private String status = "PENDING";
 
@@ -44,9 +53,27 @@ public class Task {
     }
 
     public Task(CareEpisode episode, String title, String description, Instant dueDate) {
+        this(episode, title, description, null, null, null, dueDate);
+    }
+
+    public Task(CareEpisode episode, String title, String description, String instructions,
+            String precautions, String relevantInfo, Instant dueDate) {
         this.episode = episode;
         this.title = title;
         this.description = description;
+        this.instructions = instructions;
+        this.precautions = precautions;
+        this.relevantInfo = relevantInfo;
+        this.dueDate = dueDate;
+    }
+
+    public void edit(String title, String description, String instructions, String precautions,
+            String relevantInfo, Instant dueDate) {
+        this.title = title;
+        this.description = description;
+        this.instructions = instructions;
+        this.precautions = precautions;
+        this.relevantInfo = relevantInfo;
         this.dueDate = dueDate;
     }
 
@@ -64,6 +91,18 @@ public class Task {
 
     public String getDescription() {
         return description;
+    }
+
+    public String getInstructions() {
+        return instructions;
+    }
+
+    public String getPrecautions() {
+        return precautions;
+    }
+
+    public String getRelevantInfo() {
+        return relevantInfo;
     }
 
     public String getStatus() {
