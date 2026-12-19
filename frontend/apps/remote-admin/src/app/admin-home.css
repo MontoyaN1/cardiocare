@@ -118,7 +118,7 @@
   place-items: center;
   padding: var(--cc-space-fluid-m);
   background: color-mix(in srgb, var(--cc-color-text) 48%, transparent);
-  backdrop-filter: blur(2px);
+  backdrop-filter: blur(var(--cc-overlay-blur));
 }
 
 .modal {
